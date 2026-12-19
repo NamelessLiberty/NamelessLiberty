@@ -22,6 +22,7 @@
     "check-types": "bun scripts/run.ts check-types",
     "test": "bun scripts/run.ts test",
     "pull:all": "git pull --recurse-submodules && git submodule update --remote --merge",
+    "push:all": "bun scripts/push-all.ts",
     "setup-infisical": "bun scripts/setup-infisical.ts",
     "infisical-get": "bun scripts/run.ts infisical-get",
     "infisical-push": "bun scripts/run.ts infisical-push"
