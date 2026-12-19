@@ -1,0 +1,12 @@
+[fmt]
+ignorePatterns = ["**/dist/**", "**/.next/**", "**/node_modules/**"]
+
+[lint]
+ignorePatterns = ["**/dist/**", "**/.next/**", "**/node_modules/**"]
+
+[lint.rules]
+"node/no-process-env" = "error"
+"eslint/no-restricted-syntax" = ["error", {
+  selector = "LogicalExpression[operator=/^(\\?\\?|\\|\\|)$/][left.object.object.name='Bun'][left.object.property.name='env']",
+  message = "Do not use default fallback values for Bun.env variables.",
+}]

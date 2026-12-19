@@ -1,0 +1,246 @@
+networks:
+  namelessliberty:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16
+          gateway: 172.28.0.1
+
+volumes:
+  redis_data:
+  postgres_data:
+  rustfs_data:
+  databasus_data:
+  searxng_data:
+  deemix_config:
+  deemix_downloads:
+
+services:
+  # ============================================================
+  # Support Apps (172.28.1.x)
+  # ============================================================
+  redis:
+    container_name: NamelessLiberty-Redis
+    image: redis:latest
+    ports: ["6379:6379"]
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+    networks:
+      namelessliberty:
+        ipv4_address: 172.28.1.10
+
+  postgres:
+    container_name: NamelessLiberty-Postgres
+    image: postgres:19
+    env_file: [./.env.postgres]
+    ports: ["5432:5432"]
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+    networks:
+      namelessliberty:
+        ipv4_address: 172.28.1.11
+
+  cloudflared:
+    container_name: NamelessLiberty-Cloudflared
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate run
+    env_file: [./.env.cloudflared]
+    restart: unless-stopped
+    networks:
+      namelessliberty:
+        ipv4_address: 172.28.1.12
+
+  rustfs:
+    container_name: NamelessLiberty-RustFS
+    image: rustfs/rustfs:latest
+    env_file: [./.env.rustfs]
+    ports: ["9000:9000", "9001:9001"]
+    volumes:
+      - rustfs_data:/data
+    restart: unless-stopped
+    networks:
+      namelessliberty:
+        ipv4_address: 172.28.1.13
+
+  databasus:
+    container_name: NamelessLiberty-Databasus
+    image: databasus/databasus:latest
+    env_file: [./.env.databasus]
+    ports: ["4005:4005"]
+    volumes:
+      - databasus_data:/databasus-data
+    restart: unless-stopped
+    networks:
+      namelessliberty:
+        ipv4_address: 172.28.1.14
+
+  searxng:
+    container_name: NamelessLiberty-SearXNG
+    image: searxng/searxng:latest
+    ports: ["8080:8080"]
+    volumes:
+      - searxng_data:/etc/searxng
+    restart: unless-stopped
+    networks:
+      namelessliberty:
+        ipv4_address: 172.28.1.20
+
+  deemix:
+    container_name: NamelessLiberty-Deemix
+    image: ghcr.io/bambanah/deemix:latest
+    env_file: [./.env.deemix]
+    ports: ["6595:6595"]
+    volumes:
+      - deemix_config:/config
+      - deemix_downloads:/downloads
+    restart: unless-stopped
+    networks:
+      namelessliberty:
+        ipv4_address: 172.28.1.21
+
+  # ============================================================
+  # NamelessLiberty Applications (172.28.2.x)
+  # ============================================================
+  akaromi:
+    container_name: NamelessLiberty-Akaromi
+    build: { context: ./Akaromi, dockerfile: Dockerfile }
+    env_file: [./Akaromi/.env.akaromi]
+    ports: ["10000:10000", "11000:11000"]
+    restart: unless-stopped
+    networks:
+      namelessliberty:
+        ipv4_address: 172.28.2.10
+
+  amadeus:
+    container_name: NamelessLiberty-Amadeus
+    build: { context: ./Amadeus, dockerfile: Dockerfile }
+    env_file: [./Amadeus/.env.amadeus]
+    ports: ["10001:10001", "11001:11001"]
+    restart: unless-stopped
+    networks:
+      namelessliberty:
+        ipv4_address: 172.28.2.11
+
+  apertune:
+    container_name: NamelessLiberty-Apertune
+    build: { context: ./Apertune, dockerfile: Dockerfile }
+    env_file: [./Apertune/.env.apertune]
+    ports: ["10002:10002", "11002:11002"]
+    depends_on: [deemix]
+    restart: unless-stopped
+    networks:
+      namelessliberty:
+        ipv4_address: 172.28.2.12
+
+  astra:
+    container_name: NamelessLiberty-Astra
+    build: { context: ./Astra, dockerfile: Dockerfile }
+    env_file: [./Astra/.env.astra]
+    ports: ["10003:10003", "11003:11003"]
+    restart: unless-stopped
+    networks:
+      namelessliberty:
+        ipv4_address: 172.28.2.13
+
+  borealis:
+    container_name: NamelessLiberty-Borealis
+    build: { context: ./Borealis, dockerfile: Dockerfile }
+    env_file: [./Borealis/.env.borealis]
+    ports: ["10004:10004", "11004:11004"]
+    restart: unless-stopped
+    networks:
+      namelessliberty:
+        ipv4_address: 172.28.2.14
+
+  eleuthia:
+    container_name: NamelessLiberty-Eleuthia
+    build: { context: ./Eleuthia, dockerfile: Dockerfile }
+    env_file: [./Eleuthia/.env.eleuthia]
+    ports: ["10005:10005", "11005:11005"]
+    restart: unless-stopped
+    networks:
+      namelessliberty:
+        ipv4_address: 172.28.2.15
+
+  kiroshi:
+    container_name: NamelessLiberty-Kiroshi
+    build: { context: ./Kiroshi, dockerfile: Dockerfile }
+    env_file: [./Kiroshi/.env.kiroshi]
+    ports: ["10006:10006", "11006:11006"]
+    depends_on: [searxng]
+    restart: unless-stopped
+    networks:
+      namelessliberty:
+        ipv4_address: 172.28.2.16
+
+  lynx:
+    container_name: NamelessLiberty-Lynx
+    build: { context: ./Lynx, dockerfile: Dockerfile }
+    env_file: [./Lynx/.env.lynx]
+    ports: ["10007:10007", "11007:11007"]
+    restart: unless-stopped
+    networks:
+      namelessliberty:
+        ipv4_address: 172.28.2.17
+
+  minerva:
+    container_name: NamelessLiberty-Minerva
+    build: { context: ./Minerva, dockerfile: Dockerfile }
+    env_file: [./Minerva/.env.minerva]
+    ports: ["10008:10008", "11008:11008"]
+    restart: unless-stopped
+    networks:
+      namelessliberty:
+        ipv4_address: 172.28.2.18
+
+  nyxis:
+    container_name: NamelessLiberty-Nyxis
+    build: { context: ./Nyxis, dockerfile: Dockerfile }
+    env_file: [./Nyxis/.env.nyxis]
+    ports: ["10009:10009", "11009:11009"]
+    restart: unless-stopped
+    networks:
+      namelessliberty:
+        ipv4_address: 172.28.2.19
+
+  reliquary:
+    container_name: NamelessLiberty-Reliquary
+    build: { context: ./Reliquary, dockerfile: Dockerfile }
+    env_file: [./Reliquary/.env.reliquary]
+    ports: ["10010:10010", "11010:11010"]
+    restart: unless-stopped
+    networks:
+      namelessliberty:
+        ipv4_address: 172.28.2.20
+
+  spica:
+    container_name: NamelessLiberty-Spica
+    build: { context: ./Spica, dockerfile: Dockerfile }
+    env_file: [./Spica/.env.spica]
+    ports: ["10011:10011", "11011:11011"]
+    restart: unless-stopped
+    networks:
+      namelessliberty:
+        ipv4_address: 172.28.2.21
+
+  tesseract:
+    container_name: NamelessLiberty-Tesseract
+    build: { context: ./Tesseract, dockerfile: Dockerfile }
+    env_file: [./Tesseract/.env.tesseract]
+    ports: ["10012:10012", "11012:11012"]
+    restart: unless-stopped
+    networks:
+      namelessliberty:
+        ipv4_address: 172.28.2.22
+
+  vex:
+    container_name: NamelessLiberty-Vex
+    build: { context: ./Vex, dockerfile: Dockerfile }
+    env_file: [./Vex/.env.vex]
+    ports: ["10013:10013", "11013:11013"]
+    restart: unless-stopped
+    networks:
+      namelessliberty:
+        ipv4_address: 172.28.2.23

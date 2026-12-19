@@ -1,0 +1,54 @@
+{
+  "$schema": "./namelessliberty.schema.json",
+  "infisical": {
+    "env": "dev",
+    "projectId": "386edf84-b9b2-4ca4-adfb-41dc7d8ad039"
+  },
+  "apps": {
+    "Akaromi": {
+      "enabled": true
+    },
+    "Amadeus": {
+      "enabled": true
+    },
+    "Apertune": {
+      "enabled": true
+    },
+    "Astra": {
+      "enabled": true
+    },
+    "Borealis": {
+      "enabled": true
+    },
+    "Eleuthia": {
+      "enabled": true
+    },
+    "Hephaestus": {
+      "enabled": true
+    },
+    "Kiroshi": {
+      "enabled": true
+    },
+    "Lynx": {
+      "enabled": true
+    },
+    "Minerva": {
+      "enabled": true
+    },
+    "Nyxis": {
+      "enabled": true
+    },
+    "Reliquary": {
+      "enabled": true
+    },
+    "Spica": {
+      "enabled": true
+    },
+    "Tesseract": {
+      "enabled": true
+    },
+    "Vex": {
+      "enabled": true
+    }
+  }
+}

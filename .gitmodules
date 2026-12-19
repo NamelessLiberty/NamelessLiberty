@@ -1,0 +1,60 @@
+[submodule "Nyxis"]
+	path = Nyxis
+	url = https://github.com/NamelessLiberty/Nyxis.git
+	branch = main
+[submodule "Vex"]
+	path = Vex
+	url = https://github.com/NamelessLiberty/Vex.git
+	branch = main
+[submodule "Amadeus"]
+	path = Amadeus
+	url = https://github.com/NamelessLiberty/Amadeus.git
+	branch = main
+[submodule "Astra"]
+	path = Astra
+	url = https://github.com/NamelessLiberty/Astra.git
+	branch = main
+[submodule "Spica"]
+	path = Spica
+	url = https://github.com/NamelessLiberty/Spica.git
+	branch = main
+[submodule "Apertune"]
+	path = Apertune
+	url = https://github.com/NamelessLiberty/Apertune.git
+	branch = main
+[submodule "Reliquary"]
+	path = Reliquary
+	url = https://github.com/NamelessLiberty/Reliquary.git
+	branch = main
+[submodule "Tesseract"]
+	path = Tesseract
+	url = https://github.com/NamelessLiberty/Tesseract.git
+	branch = main
+[submodule "Kiroshi"]
+	path = Kiroshi
+	url = https://github.com/NamelessLiberty/Kiroshi.git
+	branch = main
+[submodule "Akaromi"]
+	path = Akaromi
+	url = https://github.com/NamelessLiberty/Akaromi.git
+	branch = main
+[submodule "Borealis"]
+	path = Borealis
+	url = https://github.com/NamelessLiberty/Borealis.git
+	branch = main
+[submodule "Eleuthia"]
+	path = Eleuthia
+	url = https://github.com/NamelessLiberty/Eleuthia.git
+	branch = main
+[submodule "Hephaestus"]
+	path = Hephaestus
+	url = https://github.com/NamelessLiberty/Hephaestus.git
+	branch = main
+[submodule "Minerva"]
+	path = Minerva
+	url = https://github.com/NamelessLiberty/Minerva.git
+	branch = main
+[submodule "Lynx"]
+	path = Lynx
+	url = https://github.com/NamelessLiberty/Lynx.git
+	branch = main

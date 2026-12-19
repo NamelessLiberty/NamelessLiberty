@@ -1,0 +1,121 @@
+when:
+  - event: push
+    branch: main
+
+clone:
+  - name: clone
+    image: woodpeckerci/plugin-git:latest
+    settings:
+      recursive: true
+
+steps:
+  - name: install
+    image: oven/bun:1-alpine
+    commands:
+      - bun install
+
+  - name: akaromi
+    image: oven/bun:1-alpine
+    depends_on: [install]
+    commands:
+      - bun --cwd Akaromi test
+      - bun --cwd Akaromi check-types
+
+  - name: amadeus
+    image: oven/bun:1-alpine
+    depends_on: [akaromi]
+    commands:
+      - bun --cwd Amadeus test
+      - bun --cwd Amadeus check-types
+
+  - name: apertune
+    image: oven/bun:1-alpine
+    depends_on: [amadeus]
+    commands:
+      - bun --cwd Apertune test
+      - bun --cwd Apertune check-types
+
+  - name: astra
+    image: oven/bun:1-alpine
+    depends_on: [apertune]
+    commands:
+      - bun --cwd Astra test
+      - bun --cwd Astra check-types
+
+  - name: borealis
+    image: oven/bun:1-alpine
+    depends_on: [astra]
+    commands:
+      - bun --cwd Borealis test
+      - bun --cwd Borealis check-types
+
+  - name: eleuthia
+    image: oven/bun:1-alpine
+    depends_on: [borealis]
+    commands:
+      - bun --cwd Eleuthia test
+      - bun --cwd Eleuthia check-types
+
+  - name: kiroshi
+    image: oven/bun:1-alpine
+    depends_on: [eleuthia]
+    commands:
+      - bun --cwd Kiroshi test
+      - bun --cwd Kiroshi check-types
+
+  - name: lynx
+    image: oven/bun:1-alpine
+    depends_on: [kiroshi]
+    commands:
+      - bun --cwd Lynx test
+      - bun --cwd Lynx check-types
+
+  - name: minerva
+    image: oven/bun:1-alpine
+    depends_on: [lynx]
+    commands:
+      - bun --cwd Minerva test
+      - bun --cwd Minerva check-types
+
+  - name: nyxis
+    image: oven/bun:1-alpine
+    depends_on: [minerva]
+    commands:
+      - bun --cwd Nyxis test
+      - bun --cwd Nyxis check-types
+
+  - name: reliquary
+    image: oven/bun:1-alpine
+    depends_on: [nyxis]
+    commands:
+      - bun --cwd Reliquary test
+      - bun --cwd Reliquary check-types
+
+  - name: spica
+    image: oven/bun:1-alpine
+    depends_on: [reliquary]
+    commands:
+      - bun --cwd Spica test
+      - bun --cwd Spica check-types
+
+  - name: tesseract
+    image: oven/bun:1-alpine
+    depends_on: [spica]
+    commands:
+      - bun --cwd Tesseract test
+      - bun --cwd Tesseract check-types
+
+  - name: vex
+    image: oven/bun:1-alpine
+    depends_on: [tesseract]
+    commands:
+      - bun --cwd Vex test
+      - bun --cwd Vex check-types
+
+  - name: cleanup
+    image: alpine:3.21
+    depends_on: [vex]
+    when:
+      - status: [success, failure]
+    commands:
+      - echo "Root CI finished"

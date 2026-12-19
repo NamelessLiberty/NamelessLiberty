@@ -1,0 +1,33 @@
+{
+  "name": "namelessliberty",
+  "version": "0.0.1",
+  "private": true,
+  "packageManager": "bun@1.4.3",
+  "engines": {
+    "bun": ">=1.4.0"
+  },
+  "workspaces": [
+    "packages/*",
+    "Hephaestus",
+    "*/Next",
+    "*/Elysia",
+    "*/Lib"
+  ],
+  "scripts": {
+    "dev": "bun scripts/run.ts dev",
+    "build": "bun scripts/run.ts build",
+    "lint": "bun scripts/run.ts lint",
+    "format": "bun fmt",
+    "format:check": "bun fmt --check",
+    "check-types": "bun scripts/run.ts check-types",
+    "test": "bun scripts/run.ts test",
+    "pull:all": "git pull --recurse-submodules && git submodule update --remote --merge",
+    "setup-infisical": "bun scripts/setup-infisical.ts",
+    "infisical-get": "bun scripts/run.ts infisical-get",
+    "infisical-push": "bun scripts/run.ts infisical-push"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.5",
+    "typescript": "^5.8.0"
+  }
+}
