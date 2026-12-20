@@ -1,12 +1,94 @@
 [fmt]
-ignorePatterns = ["**/dist/**", "**/.next/**", "**/node_modules/**"]
+endOfLine = "lf"
+semi = false
+singleQuote = false
+tabWidth = 2
+trailingComma = "es5"
+printWidth = 240
+ignorePatterns = ["**/dist/**", "**/node_modules/**", "**/.next/**", "**/.turbo/**", "**/coverage/**", ".agents/**", ".vscode/**"]
+
+[fmt.sortTailwindcss]
+stylesheet = "Hephaestus/src/styles/tailwind.css"
+functions = ["cn", "cva"]
 
 [lint]
-ignorePatterns = ["**/dist/**", "**/.next/**", "**/node_modules/**"]
+ignorePatterns = ["**/dist/**", "**/.next/**", "**/.turbo/**", "**/node_modules/**", "**/coverage/**", "**/src/prisma/contract.d.ts", ".agents/**", ".vscode/**"]
 
 [lint.rules]
+# Core ESLint rules
+"block-scoped-var" = "error"
+"camelcase" = ["error", { properties = "never" }]
+"default-case" = "error"
+"default-case-last" = "error"
+"default-param-last" = "error"
+"dot-notation" = "error"
+"eqeqeq" = "error"
+"for-direction" = "error"
+"func-names" = "warn"
+"grouped-accessor-pairs" = "error"
+"logical-assignment-operators" = "error"
+"max-classes-per-file" = ["warn", 1]
+"max-lines-per-function" = ["warn", { max = 500, skipBlankLines = true, skipComments = true }]
+"new-cap" = ["error", { capIsNewExceptionPattern = "^t\\." }]
+"no-alert" = "error"
+"no-array-constructor" = "error"
+"no-async-promise-executor" = "error"
+"no-case-declarations" = "error"
+"no-debugger" = "error"
+"no-duplicate-imports" = ["error", { allowSeparateTypeImports = true }]
+"no-empty" = "error"
+"no-empty-function" = "error"
+"no-eq-null" = "error"
+"no-eval" = "error"
+"no-invalid-regexp" = "error"
+"no-invalid-this" = "error"
+"no-lone-blocks" = "error"
+"no-magic-numbers" = ["warn", { ignore = [-1, 0, 1, 2], ignoreArrayIndexes = true }]
+"no-multi-assign" = "error"
+"no-multi-str" = "error"
+"no-var" = "error"
+"prefer-const" = "error"
 "node/no-process-env" = "error"
 "eslint/no-restricted-syntax" = ["error", {
   selector = "LogicalExpression[operator=/^(\\?\\?|\\|\\|)$/][left.object.object.name='Bun'][left.object.property.name='env']",
   message = "Do not use default fallback values for Bun.env variables.",
 }]
+
+# TypeScript rules
+"@typescript-eslint/no-explicit-any" = "error"
+"@typescript-eslint/no-unused-vars" = ["error", { argsIgnorePattern = "^_", varsIgnorePattern = "^_" }]
+
+# React & JSX Accessibility rules
+"jsx-a11y/alt-text" = "error"
+"react/jsx-key" = "error"
+"react-hooks/rules-of-hooks" = "error"
+"react-hooks/exhaustive-deps" = "warn"
+
+# Next.js rules
+"@next/next/no-async-client-component" = "error"
+"@next/next/no-head-element" = "error"
+"@next/next/no-html-link-for-pages" = "error"
+"@next/next/no-img-element" = "warn"
+"@next/next/no-sync-scripts" = "error"
+
+# Import rules
+"import/consistent-type-specifier-style" = ["error", "prefer-top-level"]
+"import/first" = "error"
+"import/no-duplicates" = "error"
+
+[[lint.overrides]]
+files = ["**/test/**", "**/*.test.ts", "**/*.spec.ts", "**/scripts/**"]
+[lint.overrides.rules]
+"no-magic-numbers" = "off"
+"max-lines-per-function" = "off"
+"max-classes-per-file" = "off"
+
+[[lint.overrides]]
+files = ["**/constants.ts"]
+[lint.overrides.rules]
+"no-magic-numbers" = "off"
+
+[[lint.overrides]]
+files = ["**/core/errors/http-errors.ts"]
+[lint.overrides.rules]
+"max-classes-per-file" = "off"

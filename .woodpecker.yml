@@ -98,16 +98,9 @@ steps:
       - bun --cwd Spica test
       - bun --cwd Spica check-types
 
-  - name: tesseract
-    image: oven/bun:1-alpine
-    depends_on: [spica]
-    commands:
-      - bun --cwd Tesseract test
-      - bun --cwd Tesseract check-types
-
   - name: vex
     image: oven/bun:1-alpine
-    depends_on: [tesseract]
+    depends_on: [spica]
     commands:
       - bun --cwd Vex test
       - bun --cwd Vex check-types

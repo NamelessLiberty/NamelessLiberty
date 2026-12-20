@@ -6,6 +6,10 @@
     "$schema": {
       "type": "string"
     },
+    "domain": {
+      "type": "string",
+      "description": "Base domain for production app URLs (e.g. example.com)."
+    },
     "infisical": {
       "type": "object",
       "properties": {

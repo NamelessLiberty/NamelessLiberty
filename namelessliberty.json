@@ -44,11 +44,9 @@
     "Spica": {
       "enabled": true
     },
-    "Tesseract": {
-      "enabled": true
-    },
     "Vex": {
       "enabled": true
     }
-  }
+  },
+  "domain": "localhost"
 }

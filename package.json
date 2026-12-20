@@ -13,6 +13,9 @@
     "*/Elysia",
     "*/Lib"
   ],
+  "overrides": {
+    "@NamelessLiberty/hephaestus": "workspace:*"
+  },
   "scripts": {
     "dev": "bun scripts/run.ts dev",
     "build": "bun scripts/run.ts build",
@@ -24,11 +27,20 @@
     "pull:all": "git pull --recurse-submodules && git submodule update --remote --merge",
     "push:all": "bun scripts/push-all.ts",
     "setup-infisical": "bun scripts/setup-infisical.ts",
+    "setup-mongo": "bun scripts/setup-mongo.ts",
     "infisical-get": "bun scripts/run.ts infisical-get",
-    "infisical-push": "bun scripts/run.ts infisical-push"
+    "infisical-push": "bun scripts/run.ts infisical-push",
+    "compose:up": "docker-compose up -d",
+    "compose:up:force": "docker-compose up -d --force-recreate",
+    "compose:down": "docker-compose down",
+    "compose:up:build": "docker-compose up -d --force-recreate --build"
   },
   "devDependencies": {
     "@types/bun": "^1.4.5",
+    "prisma": "^8.0.0-rc.45",
     "typescript": "^5.8.0"
+  },
+  "dependencies": {
+    "mongodb": "^7.10.1"
   }
 }

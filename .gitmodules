@@ -26,10 +26,6 @@
 	path = Reliquary
 	url = https://github.com/NamelessLiberty/Reliquary.git
 	branch = main
-[submodule "Tesseract"]
-	path = Tesseract
-	url = https://github.com/NamelessLiberty/Tesseract.git
-	branch = main
 [submodule "Kiroshi"]
 	path = Kiroshi
 	url = https://github.com/NamelessLiberty/Kiroshi.git

@@ -8,7 +8,7 @@ networks:
 
 volumes:
   redis_data:
-  postgres_data:
+  mongo_data:
   rustfs_data:
   databasus_data:
   searxng_data:
@@ -22,7 +22,12 @@ services:
   redis:
     container_name: NamelessLiberty-Redis
     image: redis:latest
-    ports: ["6379:6379"]
+    ports: [ "6379:6379" ]
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 30s
+      timeout: 5s
+      retries: 5
     volumes:
       - redis_data:/data
     restart: unless-stopped
@@ -30,33 +35,62 @@ services:
       namelessliberty:
         ipv4_address: 172.28.1.10
 
-  postgres:
-    container_name: NamelessLiberty-Postgres
-    image: postgres:19
-    env_file: [./.env.postgres]
-    ports: ["5432:5432"]
+  mongo:
+    container_name: NamelessLiberty-Mongo
+    image: mongo:latest
+    env_file: [ ./.env.mongo ]
+    ports: [ "27017:27017" ]
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - mongo_data:/data/db
+    healthcheck:
+      test: [ "CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/27017'" ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
     restart: unless-stopped
     networks:
       namelessliberty:
         ipv4_address: 172.28.1.11
 
-  cloudflared:
-    container_name: NamelessLiberty-Cloudflared
-    image: cloudflare/cloudflared:latest
-    command: tunnel --no-autoupdate run
-    env_file: [./.env.cloudflared]
-    restart: unless-stopped
+  mongo-setup:
+    container_name: NamelessLiberty-Mongo-Setup
+    image: oven/bun:alpine
+    working_dir: /workspace
+    volumes:
+      - .:/workspace
+    env_file: [ ./.env.mongo ]
+    environment:
+      MONGO_HOST: mongo
+      MONGO_PORT: "27017"
+    command: [ "bun", "scripts/setup-mongo.ts" ]
+    depends_on:
+      mongo:
+        condition: service_healthy
+    restart: "no"
     networks:
       namelessliberty:
-        ipv4_address: 172.28.1.12
+        ipv4_address: 172.28.1.15
+
+  # cloudflared:
+  #   container_name: NamelessLiberty-Cloudflared
+  #   image: cloudflare/cloudflared:latest
+  #   command: tunnel --no-autoupdate run
+  #   env_file: [./.env.cloudflared]
+  #   restart: unless-stopped
+  #   networks:
+  #     namelessliberty:
+  #       ipv4_address: 172.28.1.12
 
   rustfs:
     container_name: NamelessLiberty-RustFS
     image: rustfs/rustfs:latest
-    env_file: [./.env.rustfs]
-    ports: ["9000:9000", "9001:9001"]
+    env_file: [ ./.env.rustfs ]
+    ports: [ "9000:9000", "9001:9001" ]
+    healthcheck:
+      test: [ "CMD-SHELL", "nc -z 127.0.0.1 9000 || wget -qO- http://127.0.0.1:9000/ >/dev/null 2>&1" ]
+      interval: 30s
+      timeout: 5s
+      retries: 5
     volumes:
       - rustfs_data:/data
     restart: unless-stopped
@@ -64,22 +98,50 @@ services:
       namelessliberty:
         ipv4_address: 172.28.1.13
 
-  databasus:
-    container_name: NamelessLiberty-Databasus
-    image: databasus/databasus:latest
-    env_file: [./.env.databasus]
-    ports: ["4005:4005"]
+  rustfs-setup:
+    container_name: NamelessLiberty-RustFS-Setup
+    image: oven/bun:alpine
+    working_dir: /workspace
     volumes:
-      - databasus_data:/databasus-data
-    restart: unless-stopped
+      - .:/workspace
+    env_file: [ ./.env.rustfs ]
+    environment:
+      RUSTFS_HOST: rustfs
+      RUSTFS_PORT: "9000"
+    command: [ "bun", "scripts/setup-rustfs.ts" ]
+    depends_on:
+      rustfs:
+        condition: service_healthy
+    restart: "no"
     networks:
       namelessliberty:
-        ipv4_address: 172.28.1.14
+        ipv4_address: 172.28.1.16
+
+  # databasus:
+  #   container_name: NamelessLiberty-Databasus
+  #   image: databasus/databasus:latest
+  #   ports: [ "4005:4005" ]
+  #   healthcheck:
+  #     test: [ "CMD-SHELL", "nc -z 127.0.0.1 4005 || wget -qO- http://127.0.0.1:4005/ >/dev/null 2>&1" ]
+  #     interval: 30s
+  #     timeout: 5s
+  #     retries: 5
+  #   volumes:
+  #     - databasus_data:/databasus-data
+  #   restart: unless-stopped
+  #   networks:
+  #     namelessliberty:
+  #       ipv4_address: 172.28.1.14
 
   searxng:
     container_name: NamelessLiberty-SearXNG
     image: searxng/searxng:latest
-    ports: ["8080:8080"]
+    ports: [ "8080:8080" ]
+    healthcheck:
+      test: [ "CMD-SHELL", "wget -qO- http://127.0.0.1:8080/ >/dev/null 2>&1 || nc -z 127.0.0.1 8080" ]
+      interval: 30s
+      timeout: 5s
+      retries: 5
     volumes:
       - searxng_data:/etc/searxng
     restart: unless-stopped
@@ -90,8 +152,12 @@ services:
   deemix:
     container_name: NamelessLiberty-Deemix
     image: ghcr.io/bambanah/deemix:latest
-    env_file: [./.env.deemix]
-    ports: ["6595:6595"]
+    ports: [ "6595:6595" ]
+    healthcheck:
+      test: [ "CMD-SHELL", "wget -qO- http://127.0.0.1:6595/ >/dev/null 2>&1 || nc -z 127.0.0.1 6595" ]
+      interval: 30s
+      timeout: 5s
+      retries: 5
     volumes:
       - deemix_config:/config
       - deemix_downloads:/downloads
@@ -105,9 +171,24 @@ services:
   # ============================================================
   akaromi:
     container_name: NamelessLiberty-Akaromi
-    build: { context: ./Akaromi, dockerfile: Dockerfile }
-    env_file: [./Akaromi/.env.akaromi]
-    ports: ["10000:10000", "11000:11000"]
+    build:
+      context: ./Akaromi
+      dockerfile: Dockerfile
+      additional_contexts:
+        shared-elysia: ./packages/elysia
+        eleuthia-lib: ./Eleuthia/Lib
+    env_file: [ ./Akaromi/.env.akaromi ]
+    volumes: [ ./Akaromi/akaromi.json:/app/akaromi.json ]
+    ports: [ "10000:10000", "11000:11000" ]
+    depends_on:
+      mongo-setup: { condition: service_completed_successfully }
+      rustfs-setup: { condition: service_completed_successfully }
+    healthcheck:
+      test: [ "CMD", "bun", "-e", "const r = await fetch('http://127.0.0.1:11000/health'); if (!r.ok) process.exit(1);" ]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     restart: unless-stopped
     networks:
       namelessliberty:
@@ -115,9 +196,23 @@ services:
 
   amadeus:
     container_name: NamelessLiberty-Amadeus
-    build: { context: ./Amadeus, dockerfile: Dockerfile }
-    env_file: [./Amadeus/.env.amadeus]
-    ports: ["10001:10001", "11001:11001"]
+    build:
+      context: ./Amadeus
+      dockerfile: Dockerfile
+      additional_contexts:
+        shared-elysia: ./packages/elysia
+        eleuthia-lib: ./Eleuthia/Lib
+    env_file: [ ./Amadeus/.env.amadeus ]
+    volumes: [ ./Amadeus/amadeus.json:/app/amadeus.json ]
+    ports: [ "10001:10001", "11001:11001" ]
+    depends_on:
+      mongo-setup: { condition: service_completed_successfully }
+    healthcheck:
+      test: [ "CMD", "bun", "-e", "const r = await fetch('http://127.0.0.1:11001/health'); if (!r.ok) process.exit(1);" ]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     restart: unless-stopped
     networks:
       namelessliberty:
@@ -125,10 +220,24 @@ services:
 
   apertune:
     container_name: NamelessLiberty-Apertune
-    build: { context: ./Apertune, dockerfile: Dockerfile }
-    env_file: [./Apertune/.env.apertune]
-    ports: ["10002:10002", "11002:11002"]
-    depends_on: [deemix]
+    build:
+      context: ./Apertune
+      dockerfile: Dockerfile
+      additional_contexts:
+        shared-elysia: ./packages/elysia
+        eleuthia-lib: ./Eleuthia/Lib
+    env_file: [ ./Apertune/.env.apertune ]
+    volumes: [ ./Apertune/apertune.json:/app/apertune.json ]
+    ports: [ "10002:10002", "11002:11002" ]
+    depends_on:
+      deemix: { condition: service_started }
+      mongo-setup: { condition: service_completed_successfully }
+    healthcheck:
+      test: [ "CMD", "bun", "-e", "const r = await fetch('http://127.0.0.1:11002/health'); if (!r.ok) process.exit(1);" ]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     restart: unless-stopped
     networks:
       namelessliberty:
@@ -136,9 +245,23 @@ services:
 
   astra:
     container_name: NamelessLiberty-Astra
-    build: { context: ./Astra, dockerfile: Dockerfile }
-    env_file: [./Astra/.env.astra]
-    ports: ["10003:10003", "11003:11003"]
+    build:
+      context: ./Astra
+      dockerfile: Dockerfile
+      additional_contexts:
+        shared-elysia: ./packages/elysia
+        eleuthia-lib: ./Eleuthia/Lib
+    env_file: [ ./Astra/.env.astra ]
+    volumes: [ ./Astra/astra.json:/app/astra.json ]
+    ports: [ "10003:10003", "11003:11003" ]
+    depends_on:
+      mongo-setup: { condition: service_completed_successfully }
+    healthcheck:
+      test: [ "CMD", "bun", "-e", "const r = await fetch('http://127.0.0.1:11003/health'); if (!r.ok) process.exit(1);" ]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     restart: unless-stopped
     networks:
       namelessliberty:
@@ -146,9 +269,23 @@ services:
 
   borealis:
     container_name: NamelessLiberty-Borealis
-    build: { context: ./Borealis, dockerfile: Dockerfile }
-    env_file: [./Borealis/.env.borealis]
-    ports: ["10004:10004", "11004:11004"]
+    build:
+      context: ./Borealis
+      dockerfile: Dockerfile
+      additional_contexts:
+        shared-elysia: ./packages/elysia
+        eleuthia-lib: ./Eleuthia/Lib
+    env_file: [ ./Borealis/.env.borealis ]
+    volumes: [ ./Borealis/borealis.json:/app/borealis.json ]
+    ports: [ "10004:10004", "11004:11004" ]
+    depends_on:
+      mongo-setup: { condition: service_completed_successfully }
+    healthcheck:
+      test: [ "CMD", "bun", "-e", "const r = await fetch('http://127.0.0.1:11004/health'); if (!r.ok) process.exit(1);" ]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     restart: unless-stopped
     networks:
       namelessliberty:
@@ -156,20 +293,48 @@ services:
 
   eleuthia:
     container_name: NamelessLiberty-Eleuthia
-    build: { context: ./Eleuthia, dockerfile: Dockerfile }
-    env_file: [./Eleuthia/.env.eleuthia]
-    ports: ["10005:10005", "11005:11005"]
+    build:
+      context: ./Eleuthia
+      dockerfile: Dockerfile
+      additional_contexts:
+        shared-elysia: ./packages/elysia
+        eleuthia-lib: ./Eleuthia/Lib
+    env_file: [ ./Eleuthia/.env.eleuthia ]
+    volumes: [ ./Eleuthia/eleuthia.json:/app/eleuthia.json ]
+    ports: [ "10005:10005", "11005:11005" ]
+    depends_on:
+      mongo-setup: { condition: service_completed_successfully }
+      rustfs-setup: { condition: service_completed_successfully }
+    healthcheck:
+      test: [ "CMD", "bun", "-e", "const r = await fetch('http://127.0.0.1:11005/health'); if (!r.ok) process.exit(1);" ]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     restart: unless-stopped
     networks:
       namelessliberty:
         ipv4_address: 172.28.2.15
-
   kiroshi:
     container_name: NamelessLiberty-Kiroshi
-    build: { context: ./Kiroshi, dockerfile: Dockerfile }
-    env_file: [./Kiroshi/.env.kiroshi]
-    ports: ["10006:10006", "11006:11006"]
-    depends_on: [searxng]
+    build:
+      context: ./Kiroshi
+      dockerfile: Dockerfile
+      additional_contexts:
+        shared-elysia: ./packages/elysia
+        eleuthia-lib: ./Eleuthia/Lib
+    env_file: [ ./Kiroshi/.env.kiroshi ]
+    volumes: [ ./Kiroshi/kiroshi.json:/app/kiroshi.json ]
+    ports: [ "10006:10006", "11006:11006" ]
+    depends_on:
+      searxng: { condition: service_started }
+      mongo-setup: { condition: service_completed_successfully }
+    healthcheck:
+      test: [ "CMD", "bun", "-e", "const r = await fetch('http://127.0.0.1:11006/health'); if (!r.ok) process.exit(1);" ]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     restart: unless-stopped
     networks:
       namelessliberty:
@@ -177,9 +342,23 @@ services:
 
   lynx:
     container_name: NamelessLiberty-Lynx
-    build: { context: ./Lynx, dockerfile: Dockerfile }
-    env_file: [./Lynx/.env.lynx]
-    ports: ["10007:10007", "11007:11007"]
+    build:
+      context: ./Lynx
+      dockerfile: Dockerfile
+      additional_contexts:
+        shared-elysia: ./packages/elysia
+        eleuthia-lib: ./Eleuthia/Lib
+    env_file: [ ./Lynx/.env.lynx ]
+    volumes: [ ./Lynx/lynx.json:/app/lynx.json ]
+    ports: [ "10007:10007", "11007:11007" ]
+    depends_on:
+      mongo-setup: { condition: service_completed_successfully }
+    healthcheck:
+      test: [ "CMD", "bun", "-e", "const r = await fetch('http://127.0.0.1:11007/health'); if (!r.ok) process.exit(1);" ]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     restart: unless-stopped
     networks:
       namelessliberty:
@@ -187,9 +366,23 @@ services:
 
   minerva:
     container_name: NamelessLiberty-Minerva
-    build: { context: ./Minerva, dockerfile: Dockerfile }
-    env_file: [./Minerva/.env.minerva]
-    ports: ["10008:10008", "11008:11008"]
+    build:
+      context: ./Minerva
+      dockerfile: Dockerfile
+      additional_contexts:
+        shared-elysia: ./packages/elysia
+        eleuthia-lib: ./Eleuthia/Lib
+    env_file: [ ./Minerva/.env.minerva ]
+    volumes: [ ./Minerva/minerva.json:/app/minerva.json ]
+    ports: [ "10008:10008", "11008:11008" ]
+    depends_on:
+      mongo-setup: { condition: service_completed_successfully }
+    healthcheck:
+      test: [ "CMD", "bun", "-e", "const r = await fetch('http://127.0.0.1:11008/health'); if (!r.ok) process.exit(1);" ]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     restart: unless-stopped
     networks:
       namelessliberty:
@@ -197,9 +390,23 @@ services:
 
   nyxis:
     container_name: NamelessLiberty-Nyxis
-    build: { context: ./Nyxis, dockerfile: Dockerfile }
-    env_file: [./Nyxis/.env.nyxis]
-    ports: ["10009:10009", "11009:11009"]
+    build:
+      context: ./Nyxis
+      dockerfile: Dockerfile
+      additional_contexts:
+        shared-elysia: ./packages/elysia
+        eleuthia-lib: ./Eleuthia/Lib
+    env_file: [ ./Nyxis/.env.nyxis ]
+    volumes: [ ./Nyxis/nyxis.json:/app/nyxis.json ]
+    ports: [ "10009:10009", "11009:11009" ]
+    depends_on:
+      mongo-setup: { condition: service_completed_successfully }
+    healthcheck:
+      test: [ "CMD", "bun", "-e", "const r = await fetch('http://127.0.0.1:11009/health'); if (!r.ok) process.exit(1);" ]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     restart: unless-stopped
     networks:
       namelessliberty:
@@ -207,9 +414,23 @@ services:
 
   reliquary:
     container_name: NamelessLiberty-Reliquary
-    build: { context: ./Reliquary, dockerfile: Dockerfile }
-    env_file: [./Reliquary/.env.reliquary]
-    ports: ["10010:10010", "11010:11010"]
+    build:
+      context: ./Reliquary
+      dockerfile: Dockerfile
+      additional_contexts:
+        shared-elysia: ./packages/elysia
+        eleuthia-lib: ./Eleuthia/Lib
+    env_file: [ ./Reliquary/.env.reliquary ]
+    volumes: [ ./Reliquary/reliquary.json:/app/reliquary.json ]
+    ports: [ "10010:10010", "11010:11010" ]
+    depends_on:
+      mongo-setup: { condition: service_completed_successfully }
+    healthcheck:
+      test: [ "CMD", "bun", "-e", "const r = await fetch('http://127.0.0.1:11010/health'); if (!r.ok) process.exit(1);" ]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     restart: unless-stopped
     networks:
       namelessliberty:
@@ -217,29 +438,47 @@ services:
 
   spica:
     container_name: NamelessLiberty-Spica
-    build: { context: ./Spica, dockerfile: Dockerfile }
-    env_file: [./Spica/.env.spica]
-    ports: ["10011:10011", "11011:11011"]
+    build:
+      context: ./Spica
+      dockerfile: Dockerfile
+      additional_contexts:
+        shared-elysia: ./packages/elysia
+        eleuthia-lib: ./Eleuthia/Lib
+    env_file: [ ./Spica/.env.spica ]
+    volumes: [ ./Spica/spica.json:/app/spica.json ]
+    ports: [ "10011:10011", "11011:11011" ]
+    depends_on:
+      mongo-setup: { condition: service_completed_successfully }
+    healthcheck:
+      test: [ "CMD", "bun", "-e", "const r = await fetch('http://127.0.0.1:11011/health'); if (!r.ok) process.exit(1);" ]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     restart: unless-stopped
     networks:
       namelessliberty:
         ipv4_address: 172.28.2.21
 
-  tesseract:
-    container_name: NamelessLiberty-Tesseract
-    build: { context: ./Tesseract, dockerfile: Dockerfile }
-    env_file: [./Tesseract/.env.tesseract]
-    ports: ["10012:10012", "11012:11012"]
-    restart: unless-stopped
-    networks:
-      namelessliberty:
-        ipv4_address: 172.28.2.22
-
   vex:
     container_name: NamelessLiberty-Vex
-    build: { context: ./Vex, dockerfile: Dockerfile }
-    env_file: [./Vex/.env.vex]
-    ports: ["10013:10013", "11013:11013"]
+    build:
+      context: ./Vex
+      dockerfile: Dockerfile
+      additional_contexts:
+        shared-elysia: ./packages/elysia
+        eleuthia-lib: ./Eleuthia/Lib
+    env_file: [ ./Vex/.env.vex ]
+    volumes: [ ./Vex/vex.json:/app/vex.json ]
+    ports: [ "10013:10013", "11013:11013" ]
+    depends_on:
+      mongo-setup: { condition: service_completed_successfully }
+    healthcheck:
+      test: [ "CMD", "bun", "-e", "const r = await fetch('http://127.0.0.1:11013/health'); if (!r.ok) process.exit(1);" ]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     restart: unless-stopped
     networks:
       namelessliberty:
