@@ -31,6 +31,14 @@
     "./cors": {
       "types": "./src/cors.ts",
       "default": "./src/cors.ts"
+    },
+    "./notifications": {
+      "types": "./src/notifications.ts",
+      "default": "./src/notifications.ts"
+    },
+    "./connections": {
+      "types": "./src/connections.ts",
+      "default": "./src/connections.ts"
     }
   },
   "dependencies": {

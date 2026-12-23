@@ -1,0 +1,9 @@
+{
+  "OIDC_ISSUER": "value({eleuthiaUrl})",
+  "OIDC_PRIVATE_KEY_PEM": "keypair(ml-dsa-65, private)",
+  "OIDC_PUBLIC_KEY_PEM": "keypair(ml-dsa-65, public)",
+  "VAPID_PUBLIC_KEY": "keypair(prime256v1, public)",
+  "VAPID_PRIVATE_KEY": "keypair(prime256v1, private)",
+  "VAPID_SUBJECT": "existingOr(mailto:notifications@{baseDomain})",
+  "MAL_CODE_CHALLENGE": "generate(48, base64url)"
+}

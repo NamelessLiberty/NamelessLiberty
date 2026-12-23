@@ -1,0 +1,3 @@
+{
+  "DEEMIX_URL": "value(http://{host:deemix}:6595)"
+}

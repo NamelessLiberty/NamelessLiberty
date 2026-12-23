@@ -27,6 +27,8 @@ export interface SafeUser {
   region: string | null
   timezone: string | null
   website: string | null
+  pqePublicKey: string | null
+  hasPqeKey: boolean
 }
 
 function asNullableString(val: unknown): string | null {
@@ -73,5 +75,7 @@ export function toSafeUser(raw: Record<string, unknown>): SafeUser {
     region: asNullableString(raw.region),
     timezone: asNullableString(raw.timezone),
     website: asNullableString(raw.website),
+    pqePublicKey: asNullableString(raw.pqePublicKey),
+    hasPqeKey: Boolean(asNullableString(raw.pqePublicKey) && asNullableString(raw.pqeEncryptedPrivateKey)),
   }
 }

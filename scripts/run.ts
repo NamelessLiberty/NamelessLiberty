@@ -1,5 +1,31 @@
+/**
+ * ============================================================================
+ * App Task Runner (scripts/run.ts)
+ * ============================================================================
+ * Runs a package.json script (dev, build, lint, test, check-types, etc.)
+ * across enabled apps in namelessliberty.json, with Infisical env injection
+ * when configured. Supports both interactive TUI mode and CLI flags.
+ *
+ * Usage:
+ *   bun scripts/run.ts [task] [flags] [-- extraArgs]
+ *   bun run dev [-- --only Nyxis,Vex]
+ *
+ * Flags:
+ *   --tui                  Launch interactive TUI (default when no args given)
+ *   --only <a,b>           Comma-separated list of apps to run
+ *   --help, -h             Show this help message
+ *   <extraArgs>            Any other flags are forwarded to the app's script
+ *
+ * Examples:
+ *   bun scripts/run.ts                    # Interactive TUI
+ *   bun scripts/run.ts dev --only Nyxis   # Run "dev" only in Nyxis
+ *   bun scripts/run.ts build              # Run "build" in all enabled apps
+ * ============================================================================
+ */
+
 import { existsSync, readFileSync } from "node:fs"
 import { resolve } from "node:path"
+import { selectMany, selectOne } from "./lib/tui"
 
 export type AppEntryConfig =
   | boolean
@@ -58,18 +84,42 @@ function hasScript(appDir: string, task: string): boolean {
   }
 }
 
+function printHelp() {
+  console.log(`
+App Task Runner (scripts/run.ts)
+
+Usage:
+  bun scripts/run.ts [task] [flags] [-- extraArgs]
+
+Flags:
+  --tui                  Launch interactive TUI (default when no args given)
+  --only <a,b>           Comma-separated list of apps to run
+  --help, -h             Show this help message
+`)
+}
+
 function parseCliArgs(argv: string[]): {
+  tui: boolean
   task: string
   only: Set<string> | null
   extraArgs: string[]
 } {
   const args = argv[0] === "--" ? argv.slice(1) : argv
+  let tui = args.length === 0
   let task = "dev"
   let only: Set<string> | null = null
   const extraArgs: string[] = []
 
   for (let i = 0; i < args.length; i++) {
     const arg = args[i]
+    if (arg === "--help" || arg === "-h") {
+      printHelp()
+      process.exit(0)
+    }
+    if (arg === "--tui") {
+      tui = true
+      continue
+    }
     if (i === 0 && !arg.startsWith("-")) {
       task = arg
       continue
@@ -96,13 +146,37 @@ function parseCliArgs(argv: string[]): {
     extraArgs.push(arg)
   }
 
-  return { task, only, extraArgs }
+  return { tui, task, only, extraArgs }
 }
 
 async function main() {
-  const { task, only, extraArgs } = parseCliArgs(Bun.argv.slice(2))
+  const parsed = parseCliArgs(Bun.argv.slice(2))
+  let { task, only } = parsed
+  const { tui, extraArgs } = parsed
   const config = loadConfig()
   const entries = Object.entries(config.apps ?? {}).map(([name, entry]) => normalizeApp(name, entry))
+
+  if (tui) {
+    task = await selectOne("Select task to run:", [
+      { label: "dev", value: "dev" },
+      { label: "build", value: "build" },
+      { label: "lint", value: "lint" },
+      { label: "check-types", value: "check-types" },
+      { label: "test", value: "test" },
+      { label: "infisical-get", value: "infisical-get" },
+      { label: "infisical-push", value: "infisical-push" },
+    ])
+    const picked = await selectMany(
+      `Select apps for "${task}":`,
+      entries.map((e) => ({ label: e.name, value: e.name, hint: e.enabled ? "enabled" : "disabled" })),
+      new Set(entries.filter((e) => e.enabled).map((e) => e.name))
+    )
+    if (picked.length === 0) {
+      console.log("No apps selected.")
+      process.exit(0)
+    }
+    only = new Set(picked)
+  }
 
   const enabled = entries.filter((app) => {
     if (only) return only.has(app.name)

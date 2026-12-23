@@ -1,0 +1,16 @@
+{
+  "name": "@NamelessLiberty/connections",
+  "version": "0.1.0",
+  "description": "Shared external connection adapters and registry for NamelessLiberty",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "devDependencies": {
+    "bun-types": "^1.5.0",
+    "typescript": "^5.9.3"
+  }
+}

@@ -17,6 +17,7 @@
     "@NamelessLiberty/hephaestus": "workspace:*"
   },
   "scripts": {
+    "run": "bun scripts/run.ts",
     "dev": "bun scripts/run.ts dev",
     "build": "bun scripts/run.ts build",
     "lint": "bun scripts/run.ts lint",
@@ -24,23 +25,22 @@
     "format:check": "bun fmt --check",
     "check-types": "bun scripts/run.ts check-types",
     "test": "bun scripts/run.ts test",
+    "update": "bun scripts/update.ts",
+    "update:force": "bun scripts/update.ts --force",
+    "git": "bun scripts/git.ts",
     "pull:all": "git pull --recurse-submodules && git submodule update --remote --merge",
-    "push:all": "bun scripts/push-all.ts",
-    "setup-infisical": "bun scripts/setup-infisical.ts",
-    "setup-mongo": "bun scripts/setup-mongo.ts",
+    "push:all": "bun scripts/git.ts --all --push",
+    "setup": "bun scripts/setup.ts",
     "infisical-get": "bun scripts/run.ts infisical-get",
     "infisical-push": "bun scripts/run.ts infisical-push",
-    "compose:up": "docker-compose up -d",
-    "compose:up:force": "docker-compose up -d --force-recreate",
-    "compose:down": "docker-compose down",
-    "compose:up:build": "docker-compose up -d --force-recreate --build"
+    "compose": "bun scripts/compose.ts"
   },
   "devDependencies": {
-    "@types/bun": "^1.4.5",
-    "prisma": "^8.0.0-rc.45",
-    "typescript": "^5.8.0"
+    "@types/bun": "^1.5.0",
+    "prisma": "^8.0.1",
+    "typescript": "^7.1.2"
   },
   "dependencies": {
-    "mongodb": "^7.10.1"
+    "mongodb": "^8.0.0"
   }
 }

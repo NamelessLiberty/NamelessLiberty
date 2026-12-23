@@ -81,6 +81,13 @@ async function proxyToTarget(
     for (const sc of upstream.headers.getSetCookie()) {
       resHeaders.append("set-cookie", sc)
     }
+    const contentType = upstream.headers.get("content-type") ?? ""
+    if (contentType.includes("text/event-stream") && upstream.body) {
+      return new Response(upstream.body, {
+        status: upstream.status,
+        headers: resHeaders,
+      })
+    }
     return new Response(await upstream.arrayBuffer(), {
       status: upstream.status,
       headers: resHeaders,
@@ -91,14 +98,20 @@ async function proxyToTarget(
   }
 }
 
+const WS_PING_INTERVAL_MS = 45_000
+const WS_RECONNECT_BASE_MS = 2_000
+const WS_RECONNECT_MAX_MS = 30_000
+const WS_CLOSE_UNAUTHORIZED = 1008
+
 export function appDiscoveryPlugin({
   app,
   eleuthiaUrl,
   serviceSecret,
-  intervalMs = DEFAULT_HEARTBEAT_INTERVAL_MS,
+  intervalMs: _intervalMs = DEFAULT_HEARTBEAT_INTERVAL_MS,
 }: AppDiscoveryPluginOptions) {
   const base = eleuthiaUrl.replace(/\/$/, "")
   const selfId = app.id.toLowerCase()
+  const instanceId = crypto.randomUUID()
   const discoveredApps = new Map<string, AppDiscoveryMetadata>()
 
   const refreshDiscoveredApps = async (): Promise<AppDiscoveryMetadata[]> => {
@@ -120,22 +133,64 @@ export function appDiscoveryPlugin({
   }
 
   if (Bun.env.ELYSIA_BUILD !== "1") {
-    const sendHeartbeat = () => {
-      void fetch(`${base}/eleuthia/apps/register`, {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-service-secret": serviceSecret,
-        },
-        body: JSON.stringify(app),
-      })
-        .then(() => refreshDiscoveredApps())
-        .catch(() => {
-          // Ignore transient startup/network errors
+    const wsUrl = base.replace(/^http:/, "ws:").replace(/^https:/, "wss:") + "/eleuthia/apps/ws"
+    let attempt = 0
+    let pingTimer: ReturnType<typeof setInterval> | null = null
+
+    const connectDiscoveryWs = () => {
+      try {
+        const ws = new (WebSocket as unknown as new (url: string, opts: { headers: Record<string, string> }) => WebSocket)(
+          wsUrl,
+          { headers: { "x-service-secret": serviceSecret } }
+        )
+
+        ws.addEventListener("open", () => {
+          attempt = 0
+          ws.send(JSON.stringify({ type: "register", instanceId, secret: serviceSecret, app }))
+          if (pingTimer) clearInterval(pingTimer)
+          pingTimer = setInterval(() => {
+            if (ws.readyState === WebSocket.OPEN) {
+              ws.send(JSON.stringify({ type: "ping" }))
+            }
+          }, WS_PING_INTERVAL_MS)
         })
+
+        ws.addEventListener("message", (event) => {
+          try {
+            const parsed = JSON.parse(String(event.data)) as { type?: string; apps?: AppDiscoveryMetadata[] }
+            if (parsed.type === "apps" && Array.isArray(parsed.apps)) {
+              discoveredApps.clear()
+              for (const entry of parsed.apps) {
+                discoveredApps.set(entry.id.toLowerCase(), entry)
+              }
+            }
+          } catch {
+            // Ignore malformed WS message
+          }
+        })
+
+        ws.addEventListener("close", (ev) => {
+          if (pingTimer) {
+            clearInterval(pingTimer)
+            pingTimer = null
+          }
+          if (ev.code === WS_CLOSE_UNAUTHORIZED) return
+          const delayMs = Math.min(WS_RECONNECT_MAX_MS, WS_RECONNECT_BASE_MS * Math.pow(2, attempt))
+          attempt++
+          setTimeout(connectDiscoveryWs, delayMs)
+        })
+
+        ws.addEventListener("error", () => {
+          // Close event handles reconnect
+        })
+      } catch {
+        const delayMs = Math.min(WS_RECONNECT_MAX_MS, WS_RECONNECT_BASE_MS * Math.pow(2, attempt))
+        attempt++
+        setTimeout(connectDiscoveryWs, delayMs)
+      }
     }
-    sendHeartbeat()
-    setInterval(sendHeartbeat, intervalMs)
+
+    connectDiscoveryWs()
   }
 
   const handleWildcardProxy = async (targetApp: string, request: Request, body: unknown) => {

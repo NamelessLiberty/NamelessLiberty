@@ -1,4 +1,4 @@
-import { generateKeyPairSync, randomBytes } from "node:crypto"
+import { createECDH, generateKeyPairSync, randomBytes } from "node:crypto"
 import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
 
@@ -30,7 +30,7 @@ interface AppConfig {
   [key: string]: unknown
 }
 
-const ROOT_DIR = resolve(import.meta.dir, "..")
+const ROOT_DIR = resolve(import.meta.dir, "../..")
 const CONFIG_PATH = resolve(ROOT_DIR, "namelessliberty.json")
 
 function parseFlag(name: string): string | null {
@@ -146,6 +146,116 @@ function getSecret(env: string, path: string, projectId: string, key: string): s
   return val.length > 0 ? val : null
 }
 
+function interpolateEnvTemplate(
+  template: string,
+  ctx: {
+    app: string
+    appUrl: string
+    eleuthiaUrl: string
+    baseDomain: string
+    hostFor: (dockerName: string) => string
+  }
+): string {
+  return template
+    .replace(/\{app\}/g, ctx.app)
+    .replace(/\{appUrl\}/g, ctx.appUrl)
+    .replace(/\{eleuthiaUrl\}/g, ctx.eleuthiaUrl)
+    .replace(/\{baseDomain\}/g, ctx.baseDomain)
+    .replace(/\{host:([a-zA-Z0-9_-]+)\}/g, (_, service: string) => ctx.hostFor(service))
+}
+
+function generateKeypairValues(alg: string): { public: string; private: string } {
+  if (alg === "ml-dsa-65") {
+    const { publicKey, privateKey } = generateKeyPairSync("ml-dsa-65" as Parameters<typeof generateKeyPairSync>[0])
+    return {
+      private: privateKey.export({ type: "pkcs8", format: "pem" }).toString().trim().replace(/\r?\n/g, "\\n"),
+      public: publicKey.export({ type: "spki", format: "pem" }).toString().trim().replace(/\r?\n/g, "\\n"),
+    }
+  }
+  if (alg === "prime256v1") {
+    const ecdh = createECDH("prime256v1")
+    ecdh.generateKeys()
+    return {
+      public: ecdh.getPublicKey().toString("base64url"),
+      private: ecdh.getPrivateKey().toString("base64url"),
+    }
+  }
+  throw new Error(`Unsupported keypair algorithm in envs config: ${alg}`)
+}
+
+function loadAppExtraEnvs(
+  lower: string,
+  infisicalEnv: string,
+  folderPath: string,
+  projectId: string,
+  ctx: {
+    app: string
+    appUrl: string
+    eleuthiaUrl: string
+    baseDomain: string
+    hostFor: (dockerName: string) => string
+  }
+): Record<string, string> {
+  const extraPath = resolve(import.meta.dir, "envs", `${lower}.json`)
+  if (!existsSync(extraPath)) return {}
+
+  const spec = JSON.parse(readFileSync(extraPath, "utf-8")) as Record<string, string>
+  const result: Record<string, string> = {}
+  const keypairCache = new Map<string, { public: string; private: string }>()
+
+  // Pre-resolve keypairs so public and private share the same pair if either is missing
+  const keypairGroups = new Map<string, Array<{ key: string; part: "public" | "private" }>>()
+  for (const [key, expr] of Object.entries(spec)) {
+    const kpMatch = /^keypair\(\s*([^,]+?)\s*,\s*(public|private)\s*\)$/.exec(expr.trim())
+    if (!kpMatch) continue
+    const alg = kpMatch[1]
+    const part = kpMatch[2] as "public" | "private"
+    const list = keypairGroups.get(alg) ?? []
+    list.push({ key, part })
+    keypairGroups.set(alg, list)
+  }
+
+  for (const [alg, entries] of keypairGroups.entries()) {
+    const existing = entries.map((e) => ({ ...e, val: getSecret(infisicalEnv, folderPath, projectId, e.key) }))
+    if (existing.every((e) => e.val !== null)) {
+      for (const e of existing) {
+        result[e.key] = e.val!
+      }
+    } else {
+      const pair = keypairCache.get(alg) ?? generateKeypairValues(alg)
+      keypairCache.set(alg, pair)
+      for (const e of entries) {
+        result[e.key] = pair[e.part]
+      }
+    }
+  }
+
+  for (const [key, rawExpr] of Object.entries(spec)) {
+    if (key in result) continue
+    const expr = rawExpr.trim()
+
+    const genMatch = /^generate\(\s*(\d+)(?:\s*,\s*(hex|base64url|base64))?\s*\)$/.exec(expr)
+    if (genMatch) {
+      const bytes = Number(genMatch[1])
+      const encoding = (genMatch[2] as BufferEncoding | undefined) ?? "hex"
+      result[key] = getSecret(infisicalEnv, folderPath, projectId, key) ?? randomBytes(bytes).toString(encoding)
+      continue
+    }
+
+    const existingOrMatch = /^existingOr\(([\s\S]*)\)$/.exec(expr)
+    if (existingOrMatch) {
+      result[key] = getSecret(infisicalEnv, folderPath, projectId, key) ?? interpolateEnvTemplate(existingOrMatch[1], ctx)
+      continue
+    }
+
+    const valueMatch = /^value\(([\s\S]*)\)$/.exec(expr)
+    const tpl = valueMatch ? valueMatch[1] : expr
+    result[key] = interpolateEnvTemplate(tpl, ctx)
+  }
+
+  return result
+}
+
 function buildAppEnvs(
   app: string,
   bunEnv: BunEnvMode,
@@ -220,26 +330,17 @@ function buildAppEnvs(
   if (redisPassword) {
     envs.REDIS_PASSWORD = redisPassword
   }
-  if (lower === "eleuthia") {
-    envs.OIDC_ISSUER = eleuthiaUrl
 
-    const existingPrivatePem = getSecret(infisicalEnv, folderPath, projectId, "OIDC_PRIVATE_KEY_PEM")
-    const existingPublicPem = getSecret(infisicalEnv, folderPath, projectId, "OIDC_PUBLIC_KEY_PEM")
-    if (existingPrivatePem && existingPublicPem) {
-      envs.OIDC_PRIVATE_KEY_PEM = existingPrivatePem
-      envs.OIDC_PUBLIC_KEY_PEM = existingPublicPem
-    } else {
-      const { publicKey, privateKey } = generateKeyPairSync("ml-dsa-65" as Parameters<typeof generateKeyPairSync>[0])
-      envs.OIDC_PRIVATE_KEY_PEM = privateKey.export({ type: "pkcs8", format: "pem" }).toString().trim().replace(/\r?\n/g, "\\n")
-      envs.OIDC_PUBLIC_KEY_PEM = publicKey.export({ type: "spki", format: "pem" }).toString().trim().replace(/\r?\n/g, "\\n")
-    }
-  }
-  if (lower === "kiroshi") {
-    envs.SEARXNG_URL = `http://${hostFor("searxng")}:8080`
-  }
-  if (lower === "apertune") {
-    envs.DEEMIX_URL = `http://${hostFor("deemix")}:6595`
-  }
+  Object.assign(
+    envs,
+    loadAppExtraEnvs(lower, infisicalEnv, folderPath, projectId, {
+      app: lower,
+      appUrl,
+      eleuthiaUrl,
+      baseDomain,
+      hostFor,
+    })
+  )
 
   return envs
 }

@@ -6,7 +6,7 @@ interface RootConfig {
   apps?: Record<string, boolean | { enabled: boolean }>
 }
 
-const ROOT_DIR = resolve(import.meta.dir, "..")
+const ROOT_DIR = resolve(import.meta.dir, "../..")
 const CONFIG_PATH = resolve(ROOT_DIR, "namelessliberty.json")
 const MONGO_ENV_PATH = resolve(ROOT_DIR, ".env.mongo")
 

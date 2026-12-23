@@ -1,0 +1,3 @@
+{
+  "SEARXNG_URL": "value(http://{host:searxng}:8080)"
+}
