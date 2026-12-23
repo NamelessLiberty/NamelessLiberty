@@ -180,8 +180,8 @@ services:
     env_file: [ ./Akaromi/.env.akaromi ]
     volumes: [ ./Akaromi/akaromi.json:/app/akaromi.json ]
     ports: [ "10000:10000", "11000:11000" ]
-    depends_on:
-      mongo-setup: { condition: service_completed_successfully }
+    # depends_on:
+    #   mongo-setup: { condition: service_completed_successfully }
     healthcheck:
       test: [ "CMD", "bun", "-e", "const r = await fetch('http://127.0.0.1:11000/health'); if (!r.ok) process.exit(1);" ]
       interval: 30s
@@ -302,9 +302,9 @@ services:
     env_file: [ ./Eleuthia/.env.eleuthia ]
     volumes: [ ./Eleuthia/eleuthia.json:/app/eleuthia.json ]
     ports: [ "10005:10005", "11005:11005" ]
-    depends_on:
-      mongo-setup: { condition: service_completed_successfully }
-      rustfs-setup: { condition: service_completed_successfully }
+    # depends_on:
+    #   mongo-setup: { condition: service_completed_successfully }
+    #   rustfs-setup: { condition: service_completed_successfully }
     healthcheck:
       test: [ "CMD", "bun", "-e", "const r = await fetch('http://127.0.0.1:11005/health'); if (!r.ok) process.exit(1);" ]
       interval: 30s
