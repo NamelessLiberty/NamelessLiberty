@@ -1,4 +1,4 @@
-import { timingSafeEqual } from "node:crypto"
+import { createHash, timingSafeEqual } from "node:crypto"
 import { Elysia } from "elysia"
 import { hmac, ip, MemoryRateLimitStore } from "elysia-nazli"
 import { HTTP_TOO_MANY_REQUESTS, MS_PER_SECOND } from "./constants"
@@ -17,9 +17,8 @@ export interface DynamicRateLimitOptions {
 
 function matchesSecret(provided: string | null, expected: string | undefined): boolean {
   if (!provided || !expected) return false
-  const a = Buffer.from(provided, "utf8")
-  const b = Buffer.from(expected, "utf8")
-  if (a.length !== b.length) return false
+  const a = createHash("sha256").update(provided, "utf8").digest()
+  const b = createHash("sha256").update(expected, "utf8").digest()
   return timingSafeEqual(a, b)
 }
 

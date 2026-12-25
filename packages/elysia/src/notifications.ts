@@ -1,4 +1,4 @@
-import { timingSafeEqual } from "node:crypto"
+import { createHash, timingSafeEqual } from "node:crypto"
 import { Elysia, t } from "elysia"
 
 export type NotificationPriority = "none" | "low" | "medium" | "high" | "ultra"
@@ -85,10 +85,9 @@ const HTTP_UNAUTHORIZED = 401
 const HTTP_NOT_FOUND = 404
 
 function safeSecretEqual(a: string, b: string): boolean {
-  const bufA = Buffer.from(a, "utf8")
-  const bufB = Buffer.from(b, "utf8")
-  if (bufA.length !== bufB.length) return false
-  return timingSafeEqual(bufA, bufB)
+  const hashA = createHash("sha256").update(a, "utf8").digest()
+  const hashB = createHash("sha256").update(b, "utf8").digest()
+  return timingSafeEqual(hashA, hashB)
 }
 
 /**

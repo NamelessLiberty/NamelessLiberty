@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto"
 import { Elysia } from "elysia"
 
 export interface AppDiscoveryMetadata {
@@ -16,11 +17,65 @@ export interface AppDiscoveryPluginOptions {
   eleuthiaUrl: string
   serviceSecret: string
   intervalMs?: number
+  /**
+   * When true, forwards sanitized client `x-forwarded-for` to proxied targets.
+   * Defaults to false to avoid forwarding spoofable client IP headers.
+   */
+  trustProxyHeaders?: boolean
 }
 
 const DEFAULT_HEARTBEAT_INTERVAL_MS = 30_000
+const HTTP_BAD_REQUEST = 400
 const HTTP_NOT_FOUND = 404
 const HTTP_BAD_GATEWAY = 502
+
+function matchesSecret(provided: string | null, expected: string | undefined): boolean {
+  if (!provided || !expected) return false
+  const a = createHash("sha256").update(provided, "utf8").digest()
+  const b = createHash("sha256").update(expected, "utf8").digest()
+  return timingSafeEqual(a, b)
+}
+
+function validateHttpBaseUrl(raw: string): URL | null {
+  try {
+    const parsed = new URL(raw)
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null
+    if (parsed.username || parsed.password) return null
+    return parsed
+  } catch {
+    return null
+  }
+}
+
+function isSafeProxyPath(path: string): boolean {
+  if (!path.startsWith("/") || path.startsWith("//")) return false
+  if (/[\r\n\0\\]/.test(path)) return false
+  let decoded: string
+  try {
+    decoded = decodeURIComponent(path)
+  } catch {
+    return false
+  }
+  if (decoded.startsWith("//") || /[\r\n\0\\]/.test(decoded)) return false
+  return !decoded.split("/").some((segment) => segment === "..")
+}
+
+function sanitizeHeaderValue(value: string): string {
+  return value.replace(/[\r\n\0]/g, "").trim()
+}
+
+function sanitizeDiscoveredApp(entry: AppDiscoveryMetadata): AppDiscoveryMetadata | null {
+  if (!entry || typeof entry.id !== "string" || !entry.id.trim()) return null
+  if (entry.elysiaUrl !== undefined && !validateHttpBaseUrl(entry.elysiaUrl)) {
+    return { ...entry, elysiaUrl: undefined }
+  }
+  return entry
+}
+
+function stripInternalMetadata(entry: AppDiscoveryMetadata): Omit<AppDiscoveryMetadata, "elysiaUrl"> {
+  const { elysiaUrl: _elysiaUrl, ...publicEntry } = entry
+  return publicEntry
+}
 
 export function resolveElysiaUrl(appUrl: string, elysiaPort: number): string {
   try {
@@ -37,16 +92,41 @@ async function proxyToTarget(
   path: string,
   request: Request,
   method: string,
-  parsedBody?: unknown
+  parsedBody: unknown,
+  trustProxyHeaders: boolean
 ): Promise<Response> {
-  const headers = new Headers()
-  for (const key of ["cookie", "authorization", "x-api-key", "apikey", "user-agent", "x-forwarded-for"] as const) {
-    const val = request.headers.get(key)
-    if (val) headers.set(key, val)
+  const baseUrl = validateHttpBaseUrl(targetBase)
+  if (!baseUrl) {
+    return Response.json({ error: "Invalid upstream target" }, { status: HTTP_BAD_GATEWAY })
+  }
+  if (!isSafeProxyPath(path)) {
+    return Response.json({ error: "Invalid proxy path" }, { status: HTTP_BAD_REQUEST })
   }
 
   const reqUrl = new URL(request.url)
-  const targetUrl = `${targetBase}${path}${reqUrl.search}`
+  const basePath = baseUrl.pathname === "/" ? "" : baseUrl.pathname.replace(/\/$/, "")
+  let resolved: URL
+  try {
+    resolved = new URL(`${basePath}${path}${reqUrl.search}`, baseUrl.origin)
+  } catch {
+    return Response.json({ error: "Invalid proxy target" }, { status: HTTP_BAD_REQUEST })
+  }
+  if (resolved.origin !== baseUrl.origin || (basePath && !resolved.pathname.startsWith(`${basePath}/`) && resolved.pathname !== basePath)) {
+    return Response.json({ error: "Invalid proxy target" }, { status: HTTP_BAD_REQUEST })
+  }
+
+  const headers = new Headers()
+  const allowedHeaderKeys = trustProxyHeaders
+    ? (["cookie", "authorization", "x-api-key", "apikey", "user-agent", "x-forwarded-for"] as const)
+    : (["cookie", "authorization", "x-api-key", "apikey", "user-agent"] as const)
+  for (const key of allowedHeaderKeys) {
+    const raw = request.headers.get(key)
+    if (!raw) continue
+    const val = sanitizeHeaderValue(raw)
+    if (val) headers.set(key, val)
+  }
+
+  const targetUrl = resolved.toString()
   const hasBody = method !== "GET" && method !== "HEAD" && parsedBody !== undefined
 
   let body: BodyInit | undefined
@@ -108,11 +188,24 @@ export function appDiscoveryPlugin({
   eleuthiaUrl,
   serviceSecret,
   intervalMs: _intervalMs = DEFAULT_HEARTBEAT_INTERVAL_MS,
+  trustProxyHeaders = false,
 }: AppDiscoveryPluginOptions) {
   const base = eleuthiaUrl.replace(/\/$/, "")
   const selfId = app.id.toLowerCase()
   const instanceId = crypto.randomUUID()
   const discoveredApps = new Map<string, AppDiscoveryMetadata>()
+
+  const storeDiscoveredApps = (entries: AppDiscoveryMetadata[]): AppDiscoveryMetadata[] => {
+    discoveredApps.clear()
+    const valid: AppDiscoveryMetadata[] = []
+    for (const entry of entries) {
+      const sanitized = sanitizeDiscoveredApp(entry)
+      if (!sanitized) continue
+      discoveredApps.set(sanitized.id.toLowerCase(), sanitized)
+      valid.push(sanitized)
+    }
+    return valid
+  }
 
   const refreshDiscoveredApps = async (): Promise<AppDiscoveryMetadata[]> => {
     try {
@@ -122,11 +215,7 @@ export function appDiscoveryPlugin({
       if (!res.ok) return []
       const data = (await res.json()) as { apps?: AppDiscoveryMetadata[] }
       const list = Array.isArray(data.apps) ? data.apps : []
-      discoveredApps.clear()
-      for (const entry of list) {
-        discoveredApps.set(entry.id.toLowerCase(), entry)
-      }
-      return list
+      return storeDiscoveredApps(list)
     } catch {
       return []
     }
@@ -159,10 +248,7 @@ export function appDiscoveryPlugin({
           try {
             const parsed = JSON.parse(String(event.data)) as { type?: string; apps?: AppDiscoveryMetadata[] }
             if (parsed.type === "apps" && Array.isArray(parsed.apps)) {
-              discoveredApps.clear()
-              for (const entry of parsed.apps) {
-                discoveredApps.set(entry.id.toLowerCase(), entry)
-              }
+              storeDiscoveredApps(parsed.apps)
             }
           } catch {
             // Ignore malformed WS message
@@ -210,13 +296,24 @@ export function appDiscoveryPlugin({
       return Response.json({ error: `Unknown app '${targetApp}'` }, { status: HTTP_NOT_FOUND })
     }
 
-    return proxyToTarget(app.id, targetBase, new URL(request.url).pathname, request, request.method, body)
+    return proxyToTarget(
+      app.id,
+      targetBase,
+      new URL(request.url).pathname,
+      request,
+      request.method,
+      body,
+      trustProxyHeaders
+    )
   }
 
   return new Elysia({ name: `app-discovery-${app.id}` })
-    .get("/apps", async () => {
+    .get("/apps", async ({ request }) => {
       const apps = await refreshDiscoveredApps()
-      return { apps }
+      if (matchesSecret(request.headers.get("x-service-secret"), serviceSecret)) {
+        return { apps }
+      }
+      return { apps: apps.map(stripInternalMetadata) }
     })
     .all("/:targetApp", ({ params, request, body }) => handleWildcardProxy(params.targetApp, request, body))
     .all("/:targetApp/*", ({ params, request, body }) => handleWildcardProxy(params.targetApp, request, body))

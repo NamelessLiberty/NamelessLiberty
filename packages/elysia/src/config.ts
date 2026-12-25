@@ -1,7 +1,18 @@
+import { createHash, timingSafeEqual } from "node:crypto"
 import { RedisClient } from "bun"
 import { Elysia, t } from "elysia"
 import type { AnySchema, UnwrapSchema } from "elysia"
 import { DEFAULT_RATE_LIMIT, DEFAULT_RATE_LIMIT_WINDOW_MS, MIN_RATE_LIMIT, MIN_RATE_LIMIT_WINDOW_MS } from "./constants"
+
+const HTTP_UNAUTHORIZED = 401
+const HTTP_FORBIDDEN = 403
+
+function matchesSecret(provided: string | null, expected: string | undefined): boolean {
+  if (!provided || !expected) return false
+  const a = createHash("sha256").update(provided, "utf8").digest()
+  const b = createHash("sha256").update(expected, "utf8").digest()
+  return timingSafeEqual(a, b)
+}
 
 export const rateLimitConfigSchema = t.Object({
   limit: t.Number({ minimum: MIN_RATE_LIMIT }),
@@ -39,6 +50,8 @@ export interface CreateConfigPluginOptions<T extends AnySchema> {
   schema: T
   defaults: UnwrapSchema<T>
   store: ConfigStore
+  serviceSecret?: string
+  authorize?: (request: Request) => boolean | Promise<boolean>
 }
 
 function isPlainObject(val: unknown): val is Record<string, unknown> {
@@ -66,8 +79,28 @@ function mergeMissingDefaults(defaults: Record<string, unknown>, existing: Recor
   return { merged, changed }
 }
 
-export function createConfigPlugin<T extends AnySchema>({ appId, schema, defaults, store }: CreateConfigPluginOptions<T>) {
+export function createConfigPlugin<T extends AnySchema>({
+  appId,
+  schema,
+  defaults,
+  store,
+  serviceSecret,
+  authorize,
+}: CreateConfigPluginOptions<T>) {
   const channel = `${appId}:config:updated`
+
+  async function requireAuthorized(request: Request): Promise<Response | undefined> {
+    if (authorize) {
+      const allowed = await authorize(request)
+      if (!allowed) return Response.json({ error: "Forbidden" }, { status: HTTP_FORBIDDEN })
+      return undefined
+    }
+    const expected = serviceSecret ?? Bun.env.INTERNAL_SERVICE_SECRET
+    if (!matchesSecret(request.headers.get("x-service-secret"), expected)) {
+      return Response.json({ error: "Unauthorized" }, { status: HTTP_UNAUTHORIZED })
+    }
+    return undefined
+  }
 
   const responseSchema = t.Object({
     id: t.String(),
@@ -143,6 +176,7 @@ export function createConfigPlugin<T extends AnySchema>({ appId, schema, default
     name: `${appId}-config`,
     prefix: "/config",
   })
+    .onBeforeHandle("local", ({ request }) => requireAuthorized(request))
     .get(
       "/",
       {
