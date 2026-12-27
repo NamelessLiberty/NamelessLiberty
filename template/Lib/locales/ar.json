@@ -1,0 +1,9 @@
+{
+  "my-app": {
+    "settings": {
+      "title": "إعدادات MyApp",
+      "description": "ضبط تفضيلات MyApp.",
+      "empty": "لم يتم ضبط إعدادات خاصة بـ MyApp بعد."
+    }
+  }
+}

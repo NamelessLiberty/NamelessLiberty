@@ -79,14 +79,7 @@ function mergeMissingDefaults(defaults: Record<string, unknown>, existing: Recor
   return { merged, changed }
 }
 
-export function createConfigPlugin<T extends AnySchema>({
-  appId,
-  schema,
-  defaults,
-  store,
-  serviceSecret,
-  authorize,
-}: CreateConfigPluginOptions<T>) {
+export function createConfigPlugin<T extends AnySchema>({ appId, schema, defaults, store, serviceSecret, authorize }: CreateConfigPluginOptions<T>) {
   const channel = `${appId}:config:updated`
 
   async function requireAuthorized(request: Request): Promise<Response | undefined> {

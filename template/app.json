@@ -1,0 +1,36 @@
+{
+  "id": "my-app",
+  "name": "MyApp",
+  "shortName": "app",
+  "version": "0.1.0",
+  "description": "Description of your NamelessLiberty service",
+  "gradient": "linear-gradient(135deg, #60A5FA 0%, #3B82F6 50%, #1E3A8A 100%)",
+  "next": {
+    "enabled": true,
+    "port": 10000
+  },
+  "elysia": {
+    "enabled": true,
+    "port": 11000
+  },
+  "lib": {
+    "publish": false
+  },
+  "database": {
+    "enabled": true
+  },
+  "rateLimit": {
+    "window": "1m",
+    "limit": 100
+  },
+  "ui": {
+    "defaultTheme": "amoled",
+    "defaultLocale": "en",
+    "hiddenSidebarRoutes": ["/login", "/register", "/oauth"],
+    "manifest": {
+      "display": "standalone",
+      "themeColor": "#000000",
+      "backgroundColor": "#000000"
+    }
+  }
+}

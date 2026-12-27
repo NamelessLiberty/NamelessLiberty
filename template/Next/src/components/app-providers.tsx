@@ -1,0 +1,18 @@
+"use client"
+
+import * as React from "react"
+import { AppProvider } from "@NamelessLiberty/eleuthia-lib/react"
+import type { AppSettingsLoader } from "@NamelessLiberty/eleuthia-lib/react"
+import { publicAppConfig } from "../config/app"
+
+const settingsLoaders: Record<string, AppSettingsLoader> = {
+  [publicAppConfig.id]: () => import("@NamelessLiberty/app-template-lib/settings"),
+}
+
+export function AppProviders({ children, isDev = false }: { children: React.ReactNode; isDev?: boolean }) {
+  return (
+    <AppProvider settingsLoaders={settingsLoaders} isDev={isDev}>
+      {children}
+    </AppProvider>
+  )
+}

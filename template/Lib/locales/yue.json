@@ -1,0 +1,9 @@
+{
+  "my-app": {
+    "settings": {
+      "title": "MyApp 設定",
+      "description": "設定 MyApp 嘅偏好選項。",
+      "empty": "仲未設定 MyApp 專用嘅設定。"
+    }
+  }
+}

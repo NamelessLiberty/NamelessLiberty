@@ -1,0 +1,9 @@
+{
+  "my-app": {
+    "settings": {
+      "title": "Impostazioni di MyApp",
+      "description": "Configura le preferenze per MyApp.",
+      "empty": "Nessuna impostazione specifica per MyApp ancora configurata."
+    }
+  }
+}

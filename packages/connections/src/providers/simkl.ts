@@ -17,9 +17,7 @@ export const simklAdapter: ConnectionAdapter = {
     scopes: [],
     tokenContentType: "json",
   },
-  settingsSchema: [
-    { key: "autoUpdateList", label: "Auto-update watch progress", type: "boolean", defaultValue: true },
-  ],
+  settingsSchema: [{ key: "autoUpdateList", label: "Auto-update watch progress", type: "boolean", defaultValue: true }],
   async fetchProfile(credentials, apiUrl) {
     const base = apiUrl.replace(/\/$/, "")
     const data = await fetchJson<{

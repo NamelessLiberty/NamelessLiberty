@@ -1,0 +1,9 @@
+{
+  "my-app": {
+    "settings": {
+      "title": "Sovelluksen MyApp asetukset",
+      "description": "Määritä sovelluksen MyApp asetukset.",
+      "empty": "Sovellukselle MyApp ei ole vielä määritetty omia asetuksia."
+    }
+  }
+}

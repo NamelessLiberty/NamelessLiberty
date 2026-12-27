@@ -1,0 +1,12 @@
+// use prisma-8
+
+model Items {
+  id        String   @id @map("_id")
+  ownerId   String
+  name      String
+  updatedAt DateTime @onUpdate(now())
+  createdAt DateTime @onCreate(now())
+
+  @@index([ownerId])
+  @@map("items")
+}

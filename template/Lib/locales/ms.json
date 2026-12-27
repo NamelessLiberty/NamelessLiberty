@@ -1,0 +1,9 @@
+{
+  "my-app": {
+    "settings": {
+      "title": "Tetapan MyApp",
+      "description": "Konfigurasikan keutamaan untuk MyApp.",
+      "empty": "Tiada tetapan khusus MyApp dikonfigurasikan lagi."
+    }
+  }
+}

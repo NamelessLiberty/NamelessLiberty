@@ -13,9 +13,7 @@ export const mangaupdatesAdapter: ConnectionAdapter = {
     { key: "username", label: "Username", placeholder: "MangaUpdates username", required: true },
     { key: "password", label: "Password", placeholder: "MangaUpdates password", secret: true, required: true },
   ],
-  settingsSchema: [
-    { key: "autoUpdateList", label: "Auto-update reading progress", type: "boolean", defaultValue: true },
-  ],
+  settingsSchema: [{ key: "autoUpdateList", label: "Auto-update reading progress", type: "boolean", defaultValue: true }],
   async prepareCredentials(credentials, apiUrl) {
     if (credentials.accessToken) return credentials
     if (!credentials.username || !credentials.password) {
@@ -45,11 +43,8 @@ export const mangaupdatesAdapter: ConnectionAdapter = {
   async fetchProfile(credentials, apiUrl) {
     const base = apiUrl.replace(/\/$/, "")
     const token = credentials.accessToken ?? credentials.apiKey ?? ""
-    const user = await fetchJson<{ user_id: number; username: string; avatar?: { url?: string | { original?: string } } }>(
-      `${base}/account/profile`,
-      { headers: { authorization: `Bearer ${token}` } }
-    )
-    const avatarUrl = typeof user.avatar?.url === "string" ? user.avatar.url : user.avatar?.url?.original ?? null
+    const user = await fetchJson<{ user_id: number; username: string; avatar?: { url?: string | { original?: string } } }>(`${base}/account/profile`, { headers: { authorization: `Bearer ${token}` } })
+    const avatarUrl = typeof user.avatar?.url === "string" ? user.avatar.url : (user.avatar?.url?.original ?? null)
     return {
       externalId: String(user.user_id),
       externalUsername: user.username,

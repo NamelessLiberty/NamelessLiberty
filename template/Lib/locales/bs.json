@@ -1,0 +1,9 @@
+{
+  "my-app": {
+    "settings": {
+      "title": "Postavke za MyApp",
+      "description": "Konfigurišite postavke za MyApp.",
+      "empty": "Još nisu konfigurisane specifične postavke za MyApp."
+    }
+  }
+}

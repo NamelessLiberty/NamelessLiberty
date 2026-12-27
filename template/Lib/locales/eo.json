@@ -1,0 +1,9 @@
+{
+  "my-app": {
+    "settings": {
+      "title": "Agordoj de MyApp",
+      "description": "Agordu preferojn por MyApp.",
+      "empty": "Neniuj specifaj agordoj por MyApp ankoraŭ estas agorditaj."
+    }
+  }
+}

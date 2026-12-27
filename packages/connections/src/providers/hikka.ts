@@ -37,15 +37,10 @@ export const hikkaAdapter: ConnectionAdapter = {
       }
     },
   },
-  settingsSchema: [
-    { key: "autoUpdateList", label: "Auto-update watch/read progress", type: "boolean", defaultValue: true },
-  ],
+  settingsSchema: [{ key: "autoUpdateList", label: "Auto-update watch/read progress", type: "boolean", defaultValue: true }],
   async fetchProfile(credentials, apiUrl) {
     const base = apiUrl.replace(/\/$/, "")
-    const user = await fetchJson<{ username: string; avatar?: string }>(
-      `${base}/user/me`,
-      { headers: { auth: credentials.accessToken ?? "", authorization: `Bearer ${credentials.accessToken ?? ""}` } }
-    )
+    const user = await fetchJson<{ username: string; avatar?: string }>(`${base}/user/me`, { headers: { auth: credentials.accessToken ?? "", authorization: `Bearer ${credentials.accessToken ?? ""}` } })
     return {
       externalId: user.username,
       externalUsername: user.username,

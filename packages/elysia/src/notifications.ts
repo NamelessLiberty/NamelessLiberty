@@ -94,11 +94,7 @@ function safeSecretEqual(a: string, b: string): boolean {
  * Mounts `POST /<appId>/notifications/action` protected by `x-service-secret`.
  * Dispatches registered action handlers fire-and-forget so Eleuthia never blocks.
  */
-export function notificationsActionsPlugin({
-  appId,
-  internalSecret,
-  actions,
-}: NotificationsActionsPluginOptions) {
+export function notificationsActionsPlugin({ appId, internalSecret, actions }: NotificationsActionsPluginOptions) {
   return new Elysia({ name: `notifications-actions-${appId}`, prefix: `/${appId}/notifications` }).post(
     "/action",
     {
@@ -146,11 +142,7 @@ export function notificationsActionsPlugin({
 /**
  * Helper for any NamelessLiberty backend to send or tag-upsert a notification via Eleuthia.
  */
-export async function sendNotification(
-  eleuthiaUrl: string,
-  internalSecret: string,
-  payload: SendNotificationPayload
-): Promise<{ ok: boolean; status: number; id?: string }> {
+export async function sendNotification(eleuthiaUrl: string, internalSecret: string, payload: SendNotificationPayload): Promise<{ ok: boolean; status: number; id?: string }> {
   const base = eleuthiaUrl.replace(/\/$/, "")
   const res = await fetch(`${base}/eleuthia/notifications/send`, {
     method: "POST",

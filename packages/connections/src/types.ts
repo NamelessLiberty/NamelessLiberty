@@ -54,21 +54,8 @@ export interface ConnectionOAuthConfig {
   tokenUrlBase?: string
   authorizeUrlBase?: string
   tokenContentType?: "form" | "json"
-  buildAuthUrl?: (params: {
-    clientId: string
-    callbackUrl: string
-    state: string
-    codeChallenge?: string
-    apiUrl: string
-  }) => string
-  exchangeCode?: (params: {
-    code: string
-    clientId: string
-    clientSecret: string
-    callbackUrl: string
-    codeVerifier?: string
-    apiUrl: string
-  }) => Promise<{
+  buildAuthUrl?: (params: { clientId: string; callbackUrl: string; state: string; codeChallenge?: string; apiUrl: string }) => string
+  exchangeCode?: (params: { code: string; clientId: string; clientSecret: string; callbackUrl: string; codeVerifier?: string; apiUrl: string }) => Promise<{
     accessToken: string
     refreshToken?: string
     expiresIn?: number
@@ -107,15 +94,6 @@ export interface ConnectionAdapter {
   credentialFields?: ConnectionCredentialField[]
   settingsSchema: ConnectionSettingField[]
   prepareCredentials?: (credentials: ConnectionCredentials, apiUrl: string) => Promise<ConnectionCredentials>
-  fetchProfile: (
-    credentials: ConnectionCredentials,
-    apiUrl: string,
-    options?: { clientId?: string }
-  ) => Promise<ConnectionProfileData>
-  refreshToken?: (params: {
-    refreshToken: string
-    clientId: string
-    clientSecret: string
-    apiUrl: string
-  }) => Promise<{ accessToken: string; refreshToken?: string; expiresIn?: number }>
+  fetchProfile: (credentials: ConnectionCredentials, apiUrl: string, options?: { clientId?: string }) => Promise<ConnectionProfileData>
+  refreshToken?: (params: { refreshToken: string; clientId: string; clientSecret: string; apiUrl: string }) => Promise<{ accessToken: string; refreshToken?: string; expiresIn?: number }>
 }

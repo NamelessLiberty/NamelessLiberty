@@ -121,14 +121,15 @@ async function main() {
         new Set(["-d"])
       )
     } else if (command === "build") {
-      selectedFlags = await selectMany("Select options for `docker-compose build`:", [
-        { label: "--no-cache", value: "--no-cache", hint: "Do not use cache when building" },
-      ])
+      selectedFlags = await selectMany("Select options for `docker-compose build`:", [{ label: "--no-cache", value: "--no-cache", hint: "Do not use cache when building" }])
     } else if (command === "down") {
-      selectedFlags = await selectMany("Select options for `docker-compose down`:", [
-        { label: "--remove-orphans", value: "--remove-orphans", hint: "Remove orphan containers" },
-      ])
+      selectedFlags = await selectMany("Select options for `docker-compose down`:", [{ label: "--remove-orphans", value: "--remove-orphans", hint: "Remove orphan containers" }])
     }
+  }
+
+  const buildEnv = {
+    ...process.env,
+    COMPOSE_PARALLEL_LIMIT: process.env.COMPOSE_PARALLEL_LIMIT ?? "2",
   }
 
   if (command === "up" && selectedFlags.includes("--no-cache")) {
@@ -136,6 +137,7 @@ async function main() {
     console.log(`Running: ${buildCmd.join(" ")}`)
     const buildProc = Bun.spawnSync(buildCmd, {
       cwd: ROOT_DIR,
+      env: buildEnv,
       stdout: "inherit",
       stderr: "inherit",
       stdin: "inherit",
@@ -148,7 +150,7 @@ async function main() {
 
   const cmd = ["docker-compose", command, ...selectedFlags]
   console.log(`Running: ${cmd.join(" ")}`)
-  const proc = Bun.spawnSync(cmd, { cwd: ROOT_DIR, stdout: "inherit", stderr: "inherit", stdin: "inherit" })
+  const proc = Bun.spawnSync(cmd, { cwd: ROOT_DIR, env: buildEnv, stdout: "inherit", stderr: "inherit", stdin: "inherit" })
   process.exit(proc.exitCode ?? 0)
 }
 

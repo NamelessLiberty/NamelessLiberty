@@ -1,0 +1,74 @@
+{
+  "name": "@namelessliberty/shared",
+  "version": "0.1.0",
+  "description": "Shared utilities for NamelessLiberty Elysia services",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./cors": {
+      "types": "./src/cors.ts",
+      "default": "./src/cors.ts"
+    },
+    "./logger": {
+      "types": "./src/logger.ts",
+      "default": "./src/logger.ts"
+    },
+    "./redis": {
+      "types": "./src/redis.ts",
+      "default": "./src/redis.ts"
+    },
+    "./healthcheck": {
+      "types": "./src/healthcheck.ts",
+      "default": "./src/healthcheck.ts"
+    },
+    "./csrf": {
+      "types": "./src/csrf.ts",
+      "default": "./src/csrf.ts"
+    },
+    "./env": {
+      "types": "./src/env.ts",
+      "default": "./src/env.ts"
+    },
+    "./security": {
+      "types": "./src/security.ts",
+      "default": "./src/security.ts"
+    },
+    "./discovery": {
+      "types": "./src/discovery/index.ts",
+      "default": "./src/discovery/index.ts"
+    },
+    "./discovery/codegen": {
+      "types": "./src/discovery/codegen.ts",
+      "default": "./src/discovery/codegen.ts"
+    },
+    "./session": {
+      "types": "./src/session/index.ts",
+      "default": "./src/session/index.ts"
+    },
+    "./auth": {
+      "types": "./src/auth/index.ts",
+      "default": "./src/auth/index.ts"
+    },
+    "./oidc": {
+      "types": "./src/oidc/index.ts",
+      "default": "./src/oidc/index.ts"
+    },
+    "./assets": {
+      "types": "./src/assets/index.ts",
+      "default": "./src/assets/index.ts"
+    }
+  },
+  "dependencies": {
+    "@elysia/eden": "^2.0.0-rc.2",
+    "@logtape/logtape": "^2.4.3",
+    "@logtape/otel": "^2.4.3",
+    "@noble/post-quantum": "^0.8.1",
+    "@simplewebauthn/server": "^13.1.1"
+  },
+  "peerDependencies": {
+    "elysia": ">=2.0.0-rc.0"
+  }
+}

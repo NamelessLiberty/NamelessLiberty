@@ -1,0 +1,9 @@
+{
+  "my-app": {
+    "settings": {
+      "title": "Setelan MyApp",
+      "description": "Atur preferensi kanggo MyApp.",
+      "empty": "Durung ana setelan khusus MyApp sing diatur."
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "name": "@NamelessLiberty/app-template-next",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Next.js frontend template for NamelessLiberty apps",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "check-types": "tsc --noEmit"
+  },
+  "dependencies": {
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "@NamelessLiberty/hephaestus": "github:NamelessLiberty/Hephaestus",
+    "@NamelessLiberty/eleuthia-lib": "workspace:*",
+    "@NamelessLiberty/app-template-lib": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "babel-plugin-react-compiler": "1.0.0",
+    "tailwindcss": "4.3.3",
+    "typescript": "^5",
+    "@tailwindcss/postcss": "4.2.2"
+  },
+  "packageManager": "bun@1.4.6",
+  "ignoreScripts": [
+    "sharp",
+    "unrs-resolver"
+  ],
+  "trustedDependencies": [
+    "sharp",
+    "unrs-resolver"
+  ]
+}

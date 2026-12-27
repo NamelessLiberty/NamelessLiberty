@@ -3,6 +3,7 @@ export { BASE_CONFIG_DEFAULTS, baseConfigProperties, baseConfigSchema, createCon
 export { getUserConnectionCredential, type UserConnectionCredentialResponse } from "./connections"
 export * from "./constants"
 export { corsPlugin, type CorsPluginOptions } from "./cors"
+export * from "./errors"
 export { healthcheckPlugin } from "./healthcheck"
 export { infoPlugin, type AppInfoPayload } from "./info"
 export { httpLogger } from "./logger"
@@ -16,5 +17,16 @@ export {
   type NotificationsActionsPluginOptions,
   type SendNotificationPayload,
 } from "./notifications"
-export { dynamicRateLimitPlugin, type DynamicRateLimitOptions } from "./rate-limit"
+export {
+  dynamicRateLimitPlugin,
+  rateLimitMacroPlugin,
+  rateLimitPlugin,
+  type DynamicRateLimitOptions,
+  type RateLimitMacroOptions,
+  type RateLimitPluginOptions,
+  type RateLimitRuleConfig,
+} from "./plugins/rate-limit"
 export { toSafeUser, type SafeUser, type SafeUserExternalLink } from "./safe-user"
+
+export * from "./utils"
+export * from "./plugins"

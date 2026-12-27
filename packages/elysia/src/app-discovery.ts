@@ -86,15 +86,7 @@ export function resolveElysiaUrl(appUrl: string, elysiaPort: number): string {
   }
 }
 
-async function proxyToTarget(
-  sourceAppId: string,
-  targetBase: string,
-  path: string,
-  request: Request,
-  method: string,
-  parsedBody: unknown,
-  trustProxyHeaders: boolean
-): Promise<Response> {
+async function proxyToTarget(sourceAppId: string, targetBase: string, path: string, request: Request, method: string, parsedBody: unknown, trustProxyHeaders: boolean): Promise<Response> {
   const baseUrl = validateHttpBaseUrl(targetBase)
   if (!baseUrl) {
     return Response.json({ error: "Invalid upstream target" }, { status: HTTP_BAD_GATEWAY })
@@ -116,9 +108,7 @@ async function proxyToTarget(
   }
 
   const headers = new Headers()
-  const allowedHeaderKeys = trustProxyHeaders
-    ? (["cookie", "authorization", "x-api-key", "apikey", "user-agent", "x-forwarded-for"] as const)
-    : (["cookie", "authorization", "x-api-key", "apikey", "user-agent"] as const)
+  const allowedHeaderKeys = trustProxyHeaders ? (["cookie", "authorization", "x-api-key", "apikey", "user-agent", "x-forwarded-for"] as const) : (["cookie", "authorization", "x-api-key", "apikey", "user-agent"] as const)
   for (const key of allowedHeaderKeys) {
     const raw = request.headers.get(key)
     if (!raw) continue
@@ -183,13 +173,7 @@ const WS_RECONNECT_BASE_MS = 2_000
 const WS_RECONNECT_MAX_MS = 30_000
 const WS_CLOSE_UNAUTHORIZED = 1008
 
-export function appDiscoveryPlugin({
-  app,
-  eleuthiaUrl,
-  serviceSecret,
-  intervalMs: _intervalMs = DEFAULT_HEARTBEAT_INTERVAL_MS,
-  trustProxyHeaders = false,
-}: AppDiscoveryPluginOptions) {
+export function appDiscoveryPlugin({ app, eleuthiaUrl, serviceSecret, intervalMs: _intervalMs = DEFAULT_HEARTBEAT_INTERVAL_MS, trustProxyHeaders = false }: AppDiscoveryPluginOptions) {
   const base = eleuthiaUrl.replace(/\/$/, "")
   const selfId = app.id.toLowerCase()
   const instanceId = crypto.randomUUID()
@@ -228,10 +212,7 @@ export function appDiscoveryPlugin({
 
     const connectDiscoveryWs = () => {
       try {
-        const ws = new (WebSocket as unknown as new (url: string, opts: { headers: Record<string, string> }) => WebSocket)(
-          wsUrl,
-          { headers: { "x-service-secret": serviceSecret } }
-        )
+        const ws = new (WebSocket as unknown as new (url: string, opts: { headers: Record<string, string> }) => WebSocket)(wsUrl, { headers: { "x-service-secret": serviceSecret } })
 
         ws.addEventListener("open", () => {
           attempt = 0
@@ -296,15 +277,7 @@ export function appDiscoveryPlugin({
       return Response.json({ error: `Unknown app '${targetApp}'` }, { status: HTTP_NOT_FOUND })
     }
 
-    return proxyToTarget(
-      app.id,
-      targetBase,
-      new URL(request.url).pathname,
-      request,
-      request.method,
-      body,
-      trustProxyHeaders
-    )
+    return proxyToTarget(app.id, targetBase, new URL(request.url).pathname, request, request.method, body, trustProxyHeaders)
   }
 
   return new Elysia({ name: `app-discovery-${app.id}` })

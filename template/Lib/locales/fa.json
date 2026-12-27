@@ -1,0 +1,9 @@
+{
+  "my-app": {
+    "settings": {
+      "title": "تنظیمات MyApp",
+      "description": "تنظیم ترجیحات برای MyApp.",
+      "empty": "هنوز تنظیمات اختصاصی برای MyApp پیکربندی نشده است."
+    }
+  }
+}

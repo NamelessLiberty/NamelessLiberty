@@ -96,11 +96,7 @@ export async function selectOne<T = string>(title: string, options: TuiOption<T>
   }
 }
 
-export async function selectMany<T = string>(
-  title: string,
-  options: TuiOption<T>[],
-  defaultSelected: Set<T> = new Set()
-): Promise<T[]> {
+export async function selectMany<T = string>(title: string, options: TuiOption<T>[], defaultSelected: Set<T> = new Set()): Promise<T[]> {
   if (options.length === 0) return []
 
   if (!process.stdin.isTTY) {
@@ -181,7 +177,9 @@ export function askText(question: string, defaultValue = ""): string {
 
 export function askConfirm(question: string, defaultYes = true): boolean {
   const suffix = defaultYes ? "(Y/n)" : "(y/N)"
-  const ans = prompt(`${question} ${suffix}:`, defaultYes ? "y" : "n")?.trim().toLowerCase()
+  const ans = prompt(`${question} ${suffix}:`, defaultYes ? "y" : "n")
+    ?.trim()
+    .toLowerCase()
   if (!ans) return defaultYes
   return ans === "y" || ans === "yes"
 }

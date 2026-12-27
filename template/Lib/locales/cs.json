@@ -1,0 +1,9 @@
+{
+  "my-app": {
+    "settings": {
+      "title": "Nastavení MyApp",
+      "description": "Upravte předvolby pro MyApp.",
+      "empty": "Pro MyApp zatím nejsou nastaveny žádné specifické volby."
+    }
+  }
+}

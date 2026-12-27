@@ -1,0 +1,15 @@
+@import "tailwindcss";
+@import "@NamelessLiberty/hephaestus/tailwind.css";
+@source "../../node_modules/@NamelessLiberty/hephaestus/src/**/*.{ts,tsx}";
+@source "../../node_modules/@NamelessLiberty/eleuthia-lib/dist/**/*.js";
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+  }
+}

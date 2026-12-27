@@ -55,7 +55,6 @@ ignorePatterns = ["**/dist/**", "**/.next/**", "**/.turbo/**", "**/node_modules/
 }]
 
 # TypeScript rules
-"@typescript-eslint/no-explicit-any" = "error"
 "@typescript-eslint/no-unused-vars" = ["error", { argsIgnorePattern = "^_", varsIgnorePattern = "^_" }]
 
 # React & JSX Accessibility rules

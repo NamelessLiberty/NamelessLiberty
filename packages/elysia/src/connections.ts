@@ -19,11 +19,7 @@ export interface UserConnectionCredentialResponse {
  * Helper for any NamelessLiberty backend (e.g. Borealis, Apertune) to fetch
  * auto-refreshed connection credentials and custom apiUrl from Eleuthia.
  */
-export async function getUserConnectionCredential(
-  eleuthiaUrl: string,
-  internalSecret: string,
-  params: { userId: string; provider: string; connectionId?: string }
-): Promise<UserConnectionCredentialResponse | null> {
+export async function getUserConnectionCredential(eleuthiaUrl: string, internalSecret: string, params: { userId: string; provider: string; connectionId?: string }): Promise<UserConnectionCredentialResponse | null> {
   const base = eleuthiaUrl.replace(/\/$/, "")
   const qs = new URLSearchParams({ userId: params.userId })
   if (params.connectionId) qs.set("connectionId", params.connectionId)

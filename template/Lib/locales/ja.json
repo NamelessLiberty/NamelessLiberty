@@ -1,0 +1,9 @@
+{
+  "my-app": {
+    "settings": {
+      "title": "MyApp の設定",
+      "description": "MyApp の環境設定を構成します。",
+      "empty": "MyApp 固有の設定はまだ構成されていません。"
+    }
+  }
+}

@@ -333,15 +333,7 @@ const reports = PACKAGES.map(checkPackage)
 
 let hasError = false
 for (const r of reports) {
-  if (
-    r.duplicateKeyFiles > 0 ||
-    r.missingKeyFiles > 0 ||
-    r.extraKeyFiles > 0 ||
-    r.emptyValueFiles > 0 ||
-    r.placeholderMismatchCount > 0 ||
-    r.missingCodeRefCount > 0 ||
-    (strictUnused && r.unusedKeyCount > 0)
-  ) {
+  if (r.duplicateKeyFiles > 0 || r.missingKeyFiles > 0 || r.extraKeyFiles > 0 || r.emptyValueFiles > 0 || r.placeholderMismatchCount > 0 || r.missingCodeRefCount > 0 || (strictUnused && r.unusedKeyCount > 0)) {
     hasError = true
   }
 }
@@ -352,8 +344,7 @@ if (jsonMode) {
   const totalFiles = reports.reduce((s, r) => s + r.localesChecked, 0)
   console.log(`Checked ${reports.length} packages (${totalFiles} total locale files)`)
   for (const r of reports) {
-    const issues =
-      r.duplicateKeyFiles + r.missingKeyFiles + r.extraKeyFiles + r.emptyValueFiles + r.placeholderMismatchCount + r.missingCodeRefCount
+    const issues = r.duplicateKeyFiles + r.missingKeyFiles + r.extraKeyFiles + r.emptyValueFiles + r.placeholderMismatchCount + r.missingCodeRefCount
     const badge = issues === 0 ? "OK" : "FAIL"
     console.log(
       `  [${badge}] ${r.name.padEnd(11)} (${r.localesChecked} locales, ${String(r.totalKeysInEn).padStart(3)} keys)  dup=${r.duplicateKeyFiles} miss=${r.missingKeyFiles} extra=${r.extraKeyFiles} empty=${r.emptyValueFiles} ph=${r.placeholderMismatchCount} refs=${r.missingCodeRefCount} unused=${r.unusedKeyCount}`

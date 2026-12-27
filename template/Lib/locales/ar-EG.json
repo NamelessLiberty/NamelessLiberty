@@ -1,0 +1,9 @@
+{
+  "my-app": {
+    "settings": {
+      "title": "إعدادات MyApp",
+      "description": "اضبط تفضيلات MyApp.",
+      "empty": "مفيش إعدادات خاصة بـ MyApp مضبوطة لحد دلوقتي."
+    }
+  }
+}

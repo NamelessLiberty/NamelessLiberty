@@ -16,9 +16,7 @@ export const discordAdapter: ConnectionAdapter = {
     tokenPath: "/oauth2/token",
     scopes: ["identify"],
   },
-  settingsSchema: [
-    { key: "richPresence", label: "Share playback activity", type: "boolean", defaultValue: false },
-  ],
+  settingsSchema: [{ key: "richPresence", label: "Share playback activity", type: "boolean", defaultValue: false }],
   async fetchProfile(credentials, apiUrl) {
     const base = apiUrl.replace(/\/$/, "")
     const user = await fetchJson<{
@@ -29,9 +27,7 @@ export const discordAdapter: ConnectionAdapter = {
     }>(`${base}/users/@me`, {
       headers: { authorization: `Bearer ${credentials.accessToken ?? ""}` },
     })
-    const avatarUrl = user.avatar
-      ? `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png`
-      : null
+    const avatarUrl = user.avatar ? `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png` : null
     return {
       externalId: user.id,
       externalUsername: user.username,

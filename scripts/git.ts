@@ -146,10 +146,20 @@ function parseArgs(argv: string[]) {
     } else if (arg === "--all") {
       all = true
     } else if ((arg === "--only" || arg === "--apps") && argv[i + 1]) {
-      only = new Set(argv[++i].split(",").map((s) => s.trim().toLowerCase()).filter(Boolean))
+      only = new Set(
+        argv[++i]
+          .split(",")
+          .map((s) => s.trim().toLowerCase())
+          .filter(Boolean)
+      )
     } else if (arg.startsWith("--only=") || arg.startsWith("--apps=")) {
       const val = arg.slice(arg.indexOf("=") + 1)
-      only = new Set(val.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean))
+      only = new Set(
+        val
+          .split(",")
+          .map((s) => s.trim().toLowerCase())
+          .filter(Boolean)
+      )
     } else if ((arg === "--message" || arg === "-m") && argv[i + 1]) {
       defaultMessage = argv[++i]
     } else if (arg === "--messages" && argv[i + 1]) {

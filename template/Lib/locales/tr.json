@@ -1,0 +1,9 @@
+{
+  "my-app": {
+    "settings": {
+      "title": "MyApp Ayarları",
+      "description": "MyApp için tercihleri yapılandırın.",
+      "empty": "Henüz MyApp uygulamasına özgü ayar yapılandırılmadı."
+    }
+  }
+}

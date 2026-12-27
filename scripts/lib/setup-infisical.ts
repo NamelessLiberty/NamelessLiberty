@@ -1,6 +1,6 @@
 import { createECDH, generateKeyPairSync, randomBytes } from "node:crypto"
-import { existsSync, readFileSync, writeFileSync } from "node:fs"
-import { resolve } from "node:path"
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { dirname, resolve } from "node:path"
 
 type BunEnvMode = "development" | "production"
 type HostMode = "docker" | "ip"
@@ -139,11 +139,174 @@ function updateConfigFiles(rootConfig: RootConfig, appNames: string[], infisical
   }
 }
 
+const folderSecretsCache = new Map<string, Record<string, string>>()
+
+function stripInfisicalBanner(raw: string): string {
+  if (!raw.includes("Welcome to Infisical!") && !raw.includes("Quick links")) {
+    return raw.trim()
+  }
+  const lines = raw
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean)
+  // Infisical prints its login banner before the actual secret value on stdout.
+  return lines[lines.length - 1] ?? ""
+}
+
+function loadFolderSecrets(env: string, path: string, projectId: string): Record<string, string> {
+  const cacheKey = `${projectId}:${env}:${path}`
+  const cached = folderSecretsCache.get(cacheKey)
+  if (cached) return cached
+
+  const proc = Bun.spawnSync(
+    ["infisical", "export", "--env", env, "--path", path, "--projectId", projectId, "--format", "json", "--silent"],
+    { cwd: ROOT_DIR, stdout: "pipe", stderr: "pipe" }
+  )
+  const map: Record<string, string> = {}
+  if (proc.exitCode === 0) {
+    const raw = proc.stdout.toString()
+    const jsonStart = raw.indexOf("[")
+    const jsonEnd = raw.lastIndexOf("]")
+    if (jsonStart !== -1 && jsonEnd > jsonStart) {
+      try {
+        const items = JSON.parse(raw.slice(jsonStart, jsonEnd + 1)) as Array<{ key?: string; value?: string }>
+        for (const item of items) {
+          if (item.key && typeof item.value === "string" && item.value.length > 0) {
+            map[item.key] = stripInfisicalBanner(item.value)
+          }
+        }
+      } catch {
+        // Ignore malformed output and fall back cleanly
+      }
+    }
+  }
+  folderSecretsCache.set(cacheKey, map)
+  return map
+}
+
 function getSecret(env: string, path: string, projectId: string, key: string): string | null {
-  const proc = Bun.spawnSync(["infisical", "secrets", "get", key, "--env", env, "--path", path, "--projectId", projectId, "--plain"], { cwd: ROOT_DIR, stdout: "pipe", stderr: "pipe" })
-  if (proc.exitCode !== 0) return null
-  const val = proc.stdout.toString().trim()
-  return val.length > 0 ? val : null
+  const secrets = loadFolderSecrets(env, path, projectId)
+  const val = secrets[key]?.trim()
+  return val && val.length > 0 ? val : null
+}
+
+function parseDotEnv(filePath: string): Record<string, string> {
+  if (!existsSync(filePath)) return {}
+  const parsed: Record<string, string> = {}
+  const lines = readFileSync(filePath, "utf-8").split(/\r?\n/)
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim()
+    if (!line || line.startsWith("#")) continue
+    const eqIdx = line.indexOf("=")
+    if (eqIdx <= 0) continue
+    const key = line.slice(0, eqIdx).trim()
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) continue
+    let val = line.slice(eqIdx + 1).trim()
+    if ((val.startsWith('"') && !val.endsWith('"')) || (val.startsWith("'") && !val.endsWith("'"))) {
+      const quote = val[0]
+      const parts = [val.slice(1)]
+      while (i + 1 < lines.length) {
+        i++
+        const nextLine = lines[i]
+        if (nextLine.trimEnd().endsWith(quote)) {
+          parts.push(nextLine.trimEnd().slice(0, -1))
+          break
+        }
+        parts.push(nextLine)
+      }
+      val = parts.join("\n")
+    } else if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+      val = val.slice(1, -1)
+    }
+    parsed[key] = stripInfisicalBanner(val)
+  }
+  return parsed
+}
+
+/** Collects every declared env key from `<App>/Elysia/.env.example` (including commented `# KEY=`) and `<App>/Elysia/src/env.ts`. */
+function collectDeclaredEnvKeys(app: string): string[] {
+  const keys = new Set<string>()
+  const examplePath = resolve(ROOT_DIR, app, "Elysia", ".env.example")
+  if (existsSync(examplePath)) {
+    for (const rawLine of readFileSync(examplePath, "utf-8").split(/\r?\n/)) {
+      const match = /^(?:#\s*)?([A-Z][A-Z0-9_]*)\s*=/.exec(rawLine.trim())
+      if (match) keys.add(match[1])
+    }
+  }
+
+  const envTsPath = resolve(ROOT_DIR, app, "Elysia", "src", "env.ts")
+  if (existsSync(envTsPath)) {
+    const text = readFileSync(envTsPath, "utf-8")
+    for (const m of text.matchAll(/^\s*([A-Z][A-Z0-9_]*)\s*:\s*env(?:String|Number|Bool|Url|Custom)\s*\(/gm)) {
+      keys.add(m[1])
+    }
+    for (const m of text.matchAll(/\bkey\s*:\s*["']([A-Z][A-Z0-9_]*)["']/g)) {
+      keys.add(m[1])
+    }
+  }
+
+  return [...keys]
+}
+
+function formatDotEnvValue(value: string): string {
+  if (!value) return ""
+  if (/[\s#"']/.test(value)) {
+    return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`
+  }
+  return value
+}
+
+const SAFE_EXAMPLE_KEYS = new Set([
+  "NEXT_TELEMETRY_DISABLED",
+  "NODE_ENV",
+  "BUN_ENV",
+  "MODE",
+  "BASE_DOMAIN",
+  "ELYSIA_PORT",
+  "ELYSIA_URL",
+  "NEXT_URL",
+  "APP_URL",
+  "OIDC_ISSUER",
+  "MONGO_DB",
+  "MONGO_HOST",
+  "MONGO_PORT",
+  "MONGO_USER",
+  "REDIS_DB",
+  "REDIS_HOST",
+  "REDIS_PORT",
+  "S3_ACCESS_KEY",
+  "S3_BUCKET",
+  "S3_REGION",
+  "S3_URL",
+])
+
+function toExampleEnvValue(key: string, value: string, app: string): string {
+  const lower = app.toLowerCase()
+  if (key === "DATABASE_URL") return `mongodb://${lower}:<password>@localhost:27017/${lower}-dev?authSource=admin`
+  if (key === "REDIS_URL") return "redis://localhost:6379/0"
+  if (SAFE_EXAMPLE_KEYS.has(key)) return formatDotEnvValue(value)
+  return ""
+}
+
+function writeAppEnvExample(app: string, envs: Record<string, string>): string {
+  const examplePath = resolve(ROOT_DIR, app, "Elysia", ".env.example")
+  mkdirSync(dirname(examplePath), { recursive: true })
+  const lines = Object.entries(envs).map(([k, v]) => `${k}=${toExampleEnvValue(k, v, app)}`)
+  writeFileSync(examplePath, lines.join("\n") + "\n", "utf-8")
+  return examplePath
+}
+
+function writeAppDotEnv(app: string, envs: Record<string, string>): string {
+  const envPath = resolve(ROOT_DIR, app, "Elysia", ".env")
+  mkdirSync(dirname(envPath), { recursive: true })
+  const lines = Object.entries(envs).map(([k, v]) => `${k}=${formatDotEnvValue(v)}`)
+  writeFileSync(envPath, lines.join("\n") + "\n", { encoding: "utf-8", mode: 0o600 })
+  try {
+    chmodSync(envPath, 0o600)
+  } catch {
+    // chmod is a no-op on Windows
+  }
+  return envPath
 }
 
 function interpolateEnvTemplate(
@@ -188,6 +351,7 @@ function loadAppExtraEnvs(
   infisicalEnv: string,
   folderPath: string,
   projectId: string,
+  localEnv: Record<string, string>,
   ctx: {
     app: string
     appUrl: string
@@ -202,6 +366,7 @@ function loadAppExtraEnvs(
   const spec = JSON.parse(readFileSync(extraPath, "utf-8")) as Record<string, string>
   const result: Record<string, string> = {}
   const keypairCache = new Map<string, { public: string; private: string }>()
+  const lookup = (key: string) => getSecret(infisicalEnv, folderPath, projectId, key) ?? (localEnv[key]?.trim() ? localEnv[key] : null)
 
   // Pre-resolve keypairs so public and private share the same pair if either is missing
   const keypairGroups = new Map<string, Array<{ key: string; part: "public" | "private" }>>()
@@ -216,7 +381,7 @@ function loadAppExtraEnvs(
   }
 
   for (const [alg, entries] of keypairGroups.entries()) {
-    const existing = entries.map((e) => ({ ...e, val: getSecret(infisicalEnv, folderPath, projectId, e.key) }))
+    const existing = entries.map((e) => ({ ...e, val: lookup(e.key) }))
     if (existing.every((e) => e.val !== null)) {
       for (const e of existing) {
         result[e.key] = e.val!
@@ -238,13 +403,13 @@ function loadAppExtraEnvs(
     if (genMatch) {
       const bytes = Number(genMatch[1])
       const encoding = (genMatch[2] as BufferEncoding | undefined) ?? "hex"
-      result[key] = getSecret(infisicalEnv, folderPath, projectId, key) ?? randomBytes(bytes).toString(encoding)
+      result[key] = lookup(key) ?? randomBytes(bytes).toString(encoding)
       continue
     }
 
     const existingOrMatch = /^existingOr\(([\s\S]*)\)$/.exec(expr)
     if (existingOrMatch) {
-      result[key] = getSecret(infisicalEnv, folderPath, projectId, key) ?? interpolateEnvTemplate(existingOrMatch[1], ctx)
+      result[key] = lookup(key) ?? interpolateEnvTemplate(existingOrMatch[1], ctx)
       continue
     }
 
@@ -269,43 +434,53 @@ function buildAppEnvs(
   const lower = app.toLowerCase()
   const isProd = bunEnv === "production"
   const hostFor = (dockerName: string) => (hostTarget.hostMode === "docker" ? dockerName : hostTarget.customIp)
+  const localEnv = parseDotEnv(resolve(ROOT_DIR, app, "Elysia", ".env"))
+  const lookup = (key: string) => getSecret(infisicalEnv, folderPath, projectId, key) ?? (localEnv[key]?.trim() ? localEnv[key] : null)
 
   const appConfigPath = resolve(ROOT_DIR, app, `${lower}.json`)
   const appCfg = existsSync(appConfigPath) ? (JSON.parse(readFileSync(appConfigPath, "utf-8")) as AppConfig) : {}
   const nextPort = appCfg.next?.port ?? 10000
+  const elysiaPort = appCfg.elysia?.port ?? 11000
 
   const appUrl = isProd ? `https://${lower}.${baseDomain}` : `http://${hostFor(lower)}:${nextPort}`
-  const eleuthiaUrl = isProd ? `https://eleuthia.${baseDomain}` : `http://${hostFor("eleuthia")}:11005`
+  const elysiaUrl = isProd ? `https://${lower}.${baseDomain}` : `http://${hostFor(lower)}:${elysiaPort}`
+  const eleuthiaUrl = isProd ? `https://eleuthia.${baseDomain}` : `http://${hostFor("eleuthia")}:11000`
 
-  const rateLimitSecret = getSecret(infisicalEnv, folderPath, projectId, "RATE_LIMIT_SECRET") ?? randomBytes(32).toString("hex")
-  const encryptionKey = getSecret(infisicalEnv, folderPath, projectId, "ENCRYPTION_KEY") ?? randomBytes(32).toString("hex")
+  const rateLimitSecret = lookup("RATE_LIMIT_SECRET") ?? randomBytes(32).toString("hex")
+  const encryptionKey = lookup("ENCRYPTION_KEY") ?? randomBytes(32).toString("hex")
 
   // MongoDB (per-app user, password, and DB)
   const mongoHost = hostFor("mongo")
   const mongoPort = "27017"
   const mongoDb = isProd ? lower : `${lower}-dev`
   const mongoUser = lower
-  const mongoPass = getSecret(infisicalEnv, folderPath, projectId, "MONGO_PASS") ?? randomBytes(24).toString("hex")
+  const mongoPass = lookup("MONGO_PASS") ?? randomBytes(24).toString("hex")
   const databaseUrl = `mongodb://${mongoUser}:${mongoPass}@${mongoHost}:${mongoPort}/${mongoDb}?authSource=admin`
 
   // Redis (0 for dev, 1 for prod)
   const redisHost = hostFor("redis")
   const redisPort = "6379"
   const redisDb = isProd ? "1" : "0"
-  const redisPassword = getSecret(infisicalEnv, folderPath, projectId, "REDIS_PASSWORD")
+  const redisPassword = lookup("REDIS_PASSWORD") ?? ""
   const redisAuth = redisPassword ? `:${redisPassword}@` : ""
   const redisUrl = `redis://${redisAuth}${redisHost}:${redisPort}/${redisDb}`
 
   // S3 / RustFS (per-app access/secret key)
   const s3Url = `http://${hostFor("rustfs")}:9000`
   const s3Region = "us-east-1"
+  const s3Bucket = `${lower}-assets`
   const s3AccessKey = lower
-  const s3SecretKey = getSecret(infisicalEnv, folderPath, projectId, "S3_SECRET_KEY") ?? randomBytes(24).toString("hex")
+  const s3SecretKey = lookup("S3_SECRET_KEY") ?? randomBytes(24).toString("hex")
 
   const envs: Record<string, string> = {
     NEXT_TELEMETRY_DISABLED: "1",
+    NODE_ENV: bunEnv,
     BUN_ENV: bunEnv,
+    MODE: bunEnv,
     BASE_DOMAIN: baseDomain,
+    ELYSIA_PORT: String(elysiaPort),
+    ELYSIA_URL: elysiaUrl,
+    NEXT_URL: appUrl,
     APP_URL: appUrl,
     ENCRYPTION_KEY: encryptionKey,
     INTERNAL_SERVICE_SECRET: internalServiceSecret,
@@ -319,21 +494,18 @@ function buildAppEnvs(
     REDIS_DB: redisDb,
     REDIS_HOST: redisHost,
     REDIS_PORT: redisPort,
+    REDIS_PASSWORD: redisPassword,
     REDIS_URL: redisUrl,
     S3_ACCESS_KEY: s3AccessKey,
+    S3_BUCKET: s3Bucket,
     S3_REGION: s3Region,
     S3_SECRET_KEY: s3SecretKey,
     S3_URL: s3Url,
-    ELEUTHIA_URL: eleuthiaUrl,
-  }
-
-  if (redisPassword) {
-    envs.REDIS_PASSWORD = redisPassword
   }
 
   Object.assign(
     envs,
-    loadAppExtraEnvs(lower, infisicalEnv, folderPath, projectId, {
+    loadAppExtraEnvs(lower, infisicalEnv, folderPath, projectId, localEnv, {
       app: lower,
       appUrl,
       eleuthiaUrl,
@@ -341,6 +513,21 @@ function buildAppEnvs(
       hostFor,
     })
   )
+
+  // Ensure every env declared in `<App>/Elysia/.env.example` and `src/env.ts` exists:
+  // preserve any existing value from Infisical or local `.env`, otherwise leave empty.
+  for (const key of collectDeclaredEnvKeys(app)) {
+    if (key in envs) continue
+    envs[key] = lookup(key) ?? ""
+  }
+
+  // Also preserve any additional custom keys already present in local `.env`
+  for (const [key, val] of Object.entries(localEnv)) {
+    if (key === "ELEUTHIA_URL") continue
+    if (!(key in envs)) {
+      envs[key] = val
+    }
+  }
 
   return envs
 }
@@ -384,6 +571,10 @@ async function main() {
     }
 
     const appEnvs = buildAppEnvs(app, bunEnv, hostTarget, baseDomain, infisicalEnv, folderPath, projectId, internalServiceSecret)
+    const writtenPath = writeAppDotEnv(app, appEnvs)
+    const examplePath = writeAppEnvExample(app, appEnvs)
+    console.log(`[${app}] Wrote ${Object.keys(appEnvs).length} env keys to ${writtenPath} and ${examplePath}`)
+
     const envPairs = Object.entries(appEnvs)
       .filter(([, v]) => v.length > 0)
       .map(([k, v]) => `${k}=${v}`)

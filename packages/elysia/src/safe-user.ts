@@ -37,13 +37,7 @@ function asNullableString(val: unknown): string | null {
 
 function normalizeLinks(raw: unknown): SafeUserExternalLink[] {
   if (!Array.isArray(raw)) return []
-  return raw.filter(
-    (item): item is SafeUserExternalLink =>
-      typeof item === "object" &&
-      item !== null &&
-      typeof (item as Record<string, unknown>).label === "string" &&
-      typeof (item as Record<string, unknown>).url === "string"
-  )
+  return raw.filter((item): item is SafeUserExternalLink => typeof item === "object" && item !== null && typeof (item as Record<string, unknown>).label === "string" && typeof (item as Record<string, unknown>).url === "string")
 }
 
 /**

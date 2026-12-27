@@ -36,16 +36,7 @@ function hmac(key: string | Buffer, data: string): Buffer {
   return createHmac("sha256", key).update(data).digest()
 }
 
-async function signedFetch(
-  endpoint: string,
-  method: string,
-  path: string,
-  accessKey: string,
-  secretKey: string,
-  region: string,
-  body?: string,
-  contentType?: string
-): Promise<Response> {
+async function signedFetch(endpoint: string, method: string, path: string, accessKey: string, secretKey: string, region: string, body?: string, contentType?: string): Promise<Response> {
   const url = new URL(`${endpoint.replace(/\/$/, "")}${path}`)
   const now = new Date()
   const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, "")
@@ -97,16 +88,7 @@ async function ensureBucket(endpoint: string, bucket: string, accessKey: string,
   throw new Error(`Failed to create bucket ${bucket} (${createRes.status}): ${await createRes.text()}`)
 }
 
-async function ensureServiceAccount(
-  endpoint: string,
-  rootKey: string,
-  rootSecret: string,
-  region: string,
-  appName: string,
-  appAccessKey: string,
-  appSecretKey: string,
-  bucketPrefix: string
-) {
+async function ensureServiceAccount(endpoint: string, rootKey: string, rootSecret: string, region: string, appName: string, appAccessKey: string, appSecretKey: string, bucketPrefix: string) {
   const policy = JSON.stringify({
     Version: "2012-10-17",
     Statement: [
@@ -126,16 +108,7 @@ async function ensureServiceAccount(
     policy,
   })
 
-  const res = await signedFetch(
-    endpoint,
-    "PUT",
-    "/rustfs/admin/v3/add-service-account",
-    rootKey,
-    rootSecret,
-    region,
-    payload,
-    "application/json"
-  )
+  const res = await signedFetch(endpoint, "PUT", "/rustfs/admin/v3/add-service-account", rootKey, rootSecret, region, payload, "application/json")
 
   if (res.ok) {
     console.log(`[${appName}] service account '${appAccessKey}' configured`)
@@ -174,12 +147,12 @@ async function main() {
 
   for (const app of appNames) {
     const lower = app.toLowerCase()
-    const appEnv = parseDotEnv(resolve(ROOT_DIR, app, `.env.${lower}`))
+    const appEnv = parseDotEnv(resolve(ROOT_DIR, app, "Elysia", ".env"))
     const appAccessKey = appEnv.S3_ACCESS_KEY
     const appSecretKey = appEnv.S3_SECRET_KEY
 
     if (!appAccessKey || !appSecretKey) {
-      console.warn(`[${app}] skipped (missing S3_ACCESS_KEY/S3_SECRET_KEY in .env.${lower})`)
+      console.warn(`[${app}] skipped (missing S3_ACCESS_KEY/S3_SECRET_KEY in Elysia/.env)`)
       continue
     }
 

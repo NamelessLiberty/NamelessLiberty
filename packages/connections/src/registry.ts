@@ -27,9 +27,7 @@ export const CONNECTION_ADAPTERS: readonly ConnectionAdapter[] = [
   radarrAdapter,
 ]
 
-export const CONNECTION_REGISTRY = new Map<string, ConnectionAdapter>(
-  CONNECTION_ADAPTERS.map((adapter) => [adapter.id.toLowerCase(), adapter])
-)
+export const CONNECTION_REGISTRY = new Map<string, ConnectionAdapter>(CONNECTION_ADAPTERS.map((adapter) => [adapter.id.toLowerCase(), adapter]))
 
 export function getConnectionAdapter(providerId: string): ConnectionAdapter | undefined {
   return CONNECTION_REGISTRY.get(providerId.toLowerCase())

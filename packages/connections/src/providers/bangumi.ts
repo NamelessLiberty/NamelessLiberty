@@ -16,9 +16,7 @@ export const bangumiAdapter: ConnectionAdapter = {
     tokenPath: "/oauth/access_token",
     scopes: [],
   },
-  settingsSchema: [
-    { key: "autoUpdateList", label: "Auto-update watch/read progress", type: "boolean", defaultValue: true },
-  ],
+  settingsSchema: [{ key: "autoUpdateList", label: "Auto-update watch/read progress", type: "boolean", defaultValue: true }],
   async fetchProfile(credentials, apiUrl) {
     const base = apiUrl.replace(/\/$/, "")
     const user = await fetchJson<{

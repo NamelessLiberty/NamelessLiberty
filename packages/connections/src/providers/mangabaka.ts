@@ -16,15 +16,10 @@ export const mangabakaAdapter: ConnectionAdapter = {
     tokenPath: "/auth/oauth2/token",
     scopes: ["library.read", "library.write", "openid", "profile", "offline_access"],
   },
-  settingsSchema: [
-    { key: "autoUpdateList", label: "Auto-update reading progress", type: "boolean", defaultValue: true },
-  ],
+  settingsSchema: [{ key: "autoUpdateList", label: "Auto-update reading progress", type: "boolean", defaultValue: true }],
   async fetchProfile(credentials, apiUrl) {
     const base = apiUrl.replace(/\/$/, "")
-    const user = await fetchJson<{ id: string | number; username: string; avatar?: string }>(
-      `${base}/v1/me`,
-      { headers: { authorization: `Bearer ${credentials.accessToken ?? ""}` } }
-    )
+    const user = await fetchJson<{ id: string | number; username: string; avatar?: string }>(`${base}/v1/me`, { headers: { authorization: `Bearer ${credentials.accessToken ?? ""}` } })
     return {
       externalId: String(user.id),
       externalUsername: user.username,

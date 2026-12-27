@@ -1,0 +1,9 @@
+{
+  "my-app": {
+    "settings": {
+      "title": "Saitunan MyApp",
+      "description": "Saita zaɓuɓɓuka don MyApp.",
+      "empty": "Ba a saita saitunan MyApp na musamman ba tukuna."
+    }
+  }
+}

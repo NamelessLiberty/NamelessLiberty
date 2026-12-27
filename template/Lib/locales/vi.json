@@ -1,0 +1,9 @@
+{
+  "my-app": {
+    "settings": {
+      "title": "Cài đặt MyApp",
+      "description": "Cấu hình tùy chọn cho MyApp.",
+      "empty": "Chưa cấu hình cài đặt riêng cho MyApp."
+    }
+  }
+}

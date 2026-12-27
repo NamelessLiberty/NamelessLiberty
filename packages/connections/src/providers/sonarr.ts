@@ -9,18 +9,11 @@ export const sonarrAdapter: ConnectionAdapter = {
   authType: "apiKey",
   defaultApiUrl: "http://sonarr:8989",
   supportsCustomApiUrl: true,
-  credentialFields: [
-    { key: "apiKey", label: "API Key", placeholder: "Sonarr X-Api-Key", secret: true, required: true },
-  ],
-  settingsSchema: [
-    { key: "autoRequestMissing", label: "Allow media requests", type: "boolean", defaultValue: false },
-  ],
+  credentialFields: [{ key: "apiKey", label: "API Key", placeholder: "Sonarr X-Api-Key", secret: true, required: true }],
+  settingsSchema: [{ key: "autoRequestMissing", label: "Allow media requests", type: "boolean", defaultValue: false }],
   async fetchProfile(credentials, apiUrl) {
     const base = apiUrl.replace(/\/$/, "")
-    const status = await fetchJson<{ instanceName?: string; version?: string; appName?: string }>(
-      `${base}/api/v3/system/status`,
-      { headers: { "x-api-key": credentials.apiKey ?? "" } }
-    )
+    const status = await fetchJson<{ instanceName?: string; version?: string; appName?: string }>(`${base}/api/v3/system/status`, { headers: { "x-api-key": credentials.apiKey ?? "" } })
     const name = status.instanceName || "Sonarr"
     return {
       externalId: base,

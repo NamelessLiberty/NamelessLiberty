@@ -90,6 +90,14 @@ function extractPrefix(spec: string): string {
   return "^"
 }
 
+function extractBaseVersion(spec: string): string | null {
+  const cleaned = spec.trim().replace(/^[~^>=<\s]+/, "")
+  if (!cleaned || cleaned.includes(" ") || cleaned.includes("||") || cleaned === "latest" || cleaned === "*") {
+    return null
+  }
+  return cleaned
+}
+
 const latestCache = new Map<string, string | null>()
 
 async function fetchLatestVersion(pkgName: string): Promise<string | null> {
@@ -123,6 +131,11 @@ async function forceUpdatePackageJson(pkgPath: string, dryRun: boolean): Promise
       if (shouldSkipSpec(currentSpec)) continue
       const latest = await fetchLatestVersion(name)
       if (!latest) continue
+      const currentVersion = extractBaseVersion(currentSpec)
+      if (currentVersion && Bun.semver.order(latest, currentVersion) < 0) {
+        console.log(`  [skip] [${field}] ${name}: current ${currentSpec} is newer than latest ${latest}`)
+        continue
+      }
       const nextSpec = `${extractPrefix(currentSpec)}${latest}`
       if (nextSpec !== currentSpec) {
         console.log(`  [${field}] ${name}: ${currentSpec} -> ${nextSpec}`)
@@ -138,9 +151,11 @@ async function forceUpdatePackageJson(pkgPath: string, dryRun: boolean): Promise
   return updatedCount
 }
 
-function runBunUpdate(dir: string, force: boolean, dryRun: boolean): boolean {
+function runBunUpdate(dir: string, dryRun: boolean): boolean {
+  // Never pass `--latest` to `bun update`: it ignores semver order and downgrades
+  // prerelease packages (e.g. elysia 2.0.0-rc.x -> 1.4.x). Force upgrades are
+  // handled by `forceUpdatePackageJson` above using `Bun.semver.order`.
   const args = ["bun", "update"]
-  if (force) args.push("--latest")
   if (dryRun) args.push("--dry-run")
   const proc = Bun.spawnSync(args, { cwd: dir, stdout: "inherit", stderr: "inherit", stdin: "inherit" })
   return proc.exitCode === 0
@@ -170,9 +185,20 @@ function parseArgs(argv: string[]) {
     } else if (arg === "--dry-run") {
       dryRun = true
     } else if (arg === "--only" && argv[i + 1]) {
-      only = new Set(argv[++i].split(",").map((s) => s.trim().toLowerCase()).filter(Boolean))
+      only = new Set(
+        argv[++i]
+          .split(",")
+          .map((s) => s.trim().toLowerCase())
+          .filter(Boolean)
+      )
     } else if (arg.startsWith("--only=")) {
-      only = new Set(arg.slice(7).split(",").map((s) => s.trim().toLowerCase()).filter(Boolean))
+      only = new Set(
+        arg
+          .slice(7)
+          .split(",")
+          .map((s) => s.trim().toLowerCase())
+          .filter(Boolean)
+      )
     }
   }
 
@@ -193,10 +219,7 @@ async function main() {
     ])
     force = mode === "force"
 
-    const allOptions = [
-      { label: "Root (NamelessLiberty)", value: "__root__", hint: "root package.json" },
-      ...apps.map((a) => ({ label: a.name, value: a.name })),
-    ]
+    const allOptions = [{ label: "Root (NamelessLiberty)", value: "__root__", hint: "root package.json" }, ...apps.map((a) => ({ label: a.name, value: a.name }))]
     const chosen = await selectMany("Select targets to update:", allOptions, new Set(["__root__"]))
     if (chosen.length === 0) {
       console.log("Nothing selected.")
@@ -233,7 +256,7 @@ async function main() {
       const count = await forceUpdatePackageJson(pkgPath, dryRun)
       if (count === 0) console.log("  All dependencies already at latest.")
     }
-    if (!runBunUpdate(target.dir, force, dryRun)) {
+    if (!runBunUpdate(target.dir, dryRun)) {
       console.error(`Failed to update ${target.name}`)
       process.exit(1)
     }

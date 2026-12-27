@@ -67,7 +67,7 @@ async function main() {
           continue
         }
       }
-      const appEnvPath = resolve(ROOT_DIR, app, `.env.${lower}`)
+      const appEnvPath = resolve(ROOT_DIR, app, "Elysia", ".env")
       const appEnv = parseDotEnv(appEnvPath)
 
       const user = appEnv.MONGO_USER
@@ -75,11 +75,14 @@ async function main() {
       const dbName = appEnv.MONGO_DB
 
       if (!user || !pwd || !dbName) {
-        console.warn(`[${app}] skipped (missing MONGO_USER/MONGO_PASS/MONGO_DB in .env.${lower})`)
+        console.warn(`[${app}] skipped (missing MONGO_USER/MONGO_PASS/MONGO_DB in Elysia/.env)`)
         continue
       }
 
-      const roles = [{ role: "readWrite", db: dbName }]
+      const roles = [
+        { role: "readWrite", db: dbName },
+        { role: "dbAdmin", db: dbName },
+      ]
       const info = (await adminDb.command({ usersInfo: user })) as {
         users?: { user: string }[]
       }
