@@ -12,10 +12,17 @@
       "types": "./src/config.ts",
       "default": "./src/config.ts"
     },
+    "./treaty": {
+      "types": "./src/treaty.ts",
+      "default": "./src/treaty.ts"
+    },
     "./settings": {
       "types": "./src/settings.tsx",
       "default": "./src/settings.tsx"
     }
+  },
+  "dependencies": {
+    "@elysia/eden": "^2.0.0-rc.2"
   },
   "peerDependencies": {
     "elysia": ">=2.0.0-rc.0",

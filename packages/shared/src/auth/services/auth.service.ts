@@ -18,9 +18,7 @@ import {
 import type { SessionRevocationCache } from "../../session/index.ts"
 import { toSessionUser, type AuthStorageAdapter, type StoredSessionRecord, type StoredUserRecord } from "../adapter.ts"
 import {
-    generateUserPqeKeys,
     hashPassword,
-    rewrapUserPqePrivateKey,
     validatePasswordStrength,
     verifyPassword,
 } from "../crypto.ts"
@@ -273,7 +271,6 @@ export function createAuthService(options: {
         }
 
         const passwordHash = await hashPassword(input.password)
-        const pqe = generateUserPqeKeys(input.password)
         const created = await adapter.createUser({
             id: generateHexId(),
             username,
@@ -285,9 +282,6 @@ export function createAuthService(options: {
             passwordChangedAt: new Date(),
             securityVersion: 1,
             disabled: false,
-            publicKey: pqe.publicKey,
-            privateKey: pqe.privateKey,
-            keyVersion: pqe.keyVersion,
             totpSecretEnc: null,
             totpEnabled: false,
             emailMfaEnabled: false,
@@ -552,13 +546,11 @@ export function createAuthService(options: {
 
         const nextHash = await hashPassword(newPassword)
         const nextSecVer = user.securityVersion + 1
-        const rewrapped = rewrapUserPqePrivateKey(user.privateKey, currentPassword, newPassword)
 
         await adapter.updateUser(userId, {
             passwordHash: nextHash,
             passwordChangedAt: new Date(),
             securityVersion: nextSecVer,
-            ...(rewrapped ? { privateKey: rewrapped.privateKey, keyVersion: rewrapped.keyVersion } : {}),
         })
 
         // Revoke all other sessions and enforce new securityVersion immediately

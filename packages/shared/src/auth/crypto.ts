@@ -1,5 +1,4 @@
-import { createCipheriv, createDecipheriv, createHmac, pbkdf2Sync, randomBytes } from "node:crypto"
-import { ml_kem768 } from "@noble/post-quantum/ml-kem.js"
+import { createHmac, randomBytes } from "node:crypto"
 import { safeEqual, sha256Hex } from "../auth-core/index.ts"
 
 const BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
@@ -7,12 +6,6 @@ const TOTP_PERIOD_SECONDS = 30
 const TOTP_WINDOW = 1
 const TOTP_DIGITS = 6
 const TOTP_MODULUS = 1_000_000
-
-const PQE_PBKDF2_ITERATIONS = 100_000
-const PQE_SALT_BYTES = 16
-const PQE_KEY_BYTES = 32
-const PQE_KEY_VERSION = 1
-const AES_IV_BYTES = 12
 
 export async function hashPassword(password: string): Promise<string> {
     return Bun.password.hash(password, { algorithm: "argon2id" })
@@ -145,64 +138,4 @@ export function generateBackupCodes(count = 10): {
 
 export function hashBackupCode(code: string): string {
     return sha256Hex(code.replace(/[\s-]+/g, "").toUpperCase())
-}
-
-function wrapPrivateKey(secretKey: Uint8Array, password: string, version: number): string {
-    const salt = randomBytes(PQE_SALT_BYTES)
-    const iv = randomBytes(AES_IV_BYTES)
-    const wrappingKey = pbkdf2Sync(password, salt, PQE_PBKDF2_ITERATIONS, PQE_KEY_BYTES, "sha256")
-    const cipher = createCipheriv("aes-256-gcm", wrappingKey, iv)
-    const encrypted = Buffer.concat([cipher.update(secretKey), cipher.final()])
-    const authTag = cipher.getAuthTag()
-    const wrapped = Buffer.concat([encrypted, authTag])
-    return JSON.stringify({
-        version,
-        salt: salt.toString("base64"),
-        iv: iv.toString("base64"),
-        wrapped: wrapped.toString("base64"),
-    })
-}
-
-export function generateUserPqeKeys(password: string): {
-    publicKey: string
-    privateKey: string
-    keyVersion: number
-} {
-    const { publicKey, secretKey } = ml_kem768.keygen()
-    return {
-        publicKey: Buffer.from(publicKey).toString("base64"),
-        privateKey: wrapPrivateKey(secretKey, password, PQE_KEY_VERSION),
-        keyVersion: PQE_KEY_VERSION,
-    }
-}
-
-export function rewrapUserPqePrivateKey(
-    encryptedJson: string,
-    currentPassword: string,
-    newPassword: string,
-): { privateKey: string; keyVersion: number } | null {
-    try {
-        const envelope = JSON.parse(encryptedJson) as {
-            version?: number
-            salt: string
-            iv: string
-            wrapped: string
-        }
-        const salt = Buffer.from(envelope.salt, "base64")
-        const iv = Buffer.from(envelope.iv, "base64")
-        const wrapped = Buffer.from(envelope.wrapped, "base64")
-        const encrypted = wrapped.subarray(0, wrapped.length - 16)
-        const authTag = wrapped.subarray(wrapped.length - 16)
-        const oldKey = pbkdf2Sync(currentPassword, salt, PQE_PBKDF2_ITERATIONS, PQE_KEY_BYTES, "sha256")
-        const decipher = createDecipheriv("aes-256-gcm", oldKey, iv)
-        decipher.setAuthTag(authTag)
-        const secretKey = Buffer.concat([decipher.update(encrypted), decipher.final()])
-        const nextVersion = (envelope.version ?? PQE_KEY_VERSION) + 1
-        return {
-            privateKey: wrapPrivateKey(secretKey, newPassword, nextVersion),
-            keyVersion: nextVersion,
-        }
-    } catch {
-        return null
-    }
 }

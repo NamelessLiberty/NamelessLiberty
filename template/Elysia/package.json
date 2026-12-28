@@ -19,6 +19,7 @@
     "db:verify": "bunx --bun prisma db verify"
   },
   "devDependencies": {
+    "@elysia/eden": "^2.0.0-rc.2",
     "@types/bun": "latest"
   },
   "peerDependencies": {

@@ -52,6 +52,18 @@ app
 
 For local dev overrides, toggle flags in `setGlobalAuthOverrides(...)` inside `src/app.ts`.
 
+## Unit Testing
+
+Tests follow Elysia v2's in-memory testing patterns (`https://next.elysiajs.com/patterns/unit-test/`), using **`treaty(app)`** for type-safe end-to-end assertions and **`app.handle(new Request(...))`** for raw HTTP checks — no open port required.
+
+* [test/helpers/harness.ts](test/helpers/harness.ts) — shared in-memory Prisma/Mongo `MemoryCollection`, mock Redis store, Elysia v2 `.derive("global", ...)` mock `sessionPlugin`, `createTreatyClient(app)`, `authHeaders(token)`, and `handleRequest(app, path, init)`.
+* [test/app.test.ts](test/app.test.ts) — starter route test demonstrating both `treaty(app)` and `app.handle()`.
+
+Run tests with:
+```powershell
+bun test
+```
+
 ## Standalone Auth / OIDC Provider (Optional)
 
 By default this template consumes auth from Eleuthia via `@namelessliberty/shared/session`. To turn a standalone app into its own auth or OIDC provider, mount `createEleuthiaAuth` from `@namelessliberty/shared/auth` and `eleuthiaOidc` from `@namelessliberty/shared/oidc` (see `Eleuthia/Elysia2/src/libs/auth/index.ts` for a full reference).

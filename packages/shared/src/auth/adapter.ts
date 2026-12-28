@@ -18,9 +18,6 @@ export interface StoredUserRecord {
     passwordChangedAt: Date | null
     securityVersion: number
     disabled: boolean
-    publicKey: string
-    privateKey: string
-    keyVersion: number
     totpSecretEnc: string | null
     totpEnabled: boolean
     emailMfaEnabled: boolean

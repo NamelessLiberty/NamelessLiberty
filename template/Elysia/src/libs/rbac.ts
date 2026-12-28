@@ -64,16 +64,29 @@ export async function syncAppRoles(
         } else {
             await Bun.sleep(500)
         }
-        const res = await discovery.appClient.fetch("eleuthia", `/roles/apps/${defaultsConfig.id}`, {
-            method: "PUT",
-            headers: { "content-type": "application/json" },
-            body: payload,
-        })
+        let res: Awaited<ReturnType<typeof discovery.appClient.fetch>> | null = null
+        try {
+            res = await discovery.appClient.fetch("eleuthia", `/roles/apps/${defaultsConfig.id}`, {
+                method: "PUT",
+                headers: { "content-type": "application/json" },
+                body: payload,
+                timeoutMs: 10_000,
+                waitForDiscovery: true,
+                waitTimeoutMs: 5_000,
+            })
+        } catch (err) {
+            if (attempt === delaysMs.length) {
+                rbacLogger.warning("Could not sync roles to Eleuthia: {error}", { error: err })
+                return
+            }
+            continue
+        }
         if (res.ok) {
             rbacLogger.info("Synced {count} roles to Eleuthia", { count: APP_ROLES.length })
             return
         }
-        if (res.status !== 503 || attempt === delaysMs.length) {
+        const retryable = res.status === 502 || res.status === 503 || res.status === 504
+        if (!retryable || attempt === delaysMs.length) {
             rbacLogger.warning("Could not sync roles to Eleuthia ({status})", {
                 status: res.status,
             })
