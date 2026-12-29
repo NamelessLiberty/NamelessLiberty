@@ -41,10 +41,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       suppressHydrationWarning
       className="h-full font-sans antialiased"
     >
-      <body className="flex min-h-full flex-col">
+      <body className="flex min-h-full w-full flex-col">
         <ThemeProvider defaultTheme={publicAppConfig.ui.defaultTheme}>
           <LanguageProvider defaultLocale={publicAppConfig.ui.defaultLocale}>
-            <AppProviders isDev={Bun.env.BUN_ENV === "development"}>
+            <AppProviders isDev={(process.env.BUN_ENV ?? process.env.NODE_ENV) === "development"}>
               <AppSidebarProvider initialConfig={sidebarConfig}>
                 <Suspense>
                   <AppSidebar
@@ -53,7 +53,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                     hiddenRoutes={publicAppConfig.ui.hiddenSidebarRoutes}
                   />
                 </Suspense>
-                <SidebarInset>{children}</SidebarInset>
+                <SidebarInset className="min-w-0 w-full flex-1">{children}</SidebarInset>
               </AppSidebarProvider>
             </AppProviders>
           </LanguageProvider>

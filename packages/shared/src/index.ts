@@ -1,9 +1,12 @@
-export { createOriginValidator } from "./cors.ts"
+export { createOriginValidator, createOriginValidators } from "./cors.ts"
 export { createLogger, formatHttpLog } from "./logger.ts"
 export { createRedis } from "./redis.ts"
 export { healthcheckPlugin, type HealthCheckFn, type HealthcheckOptions } from "./healthcheck.ts"
 export { csrfPlugin, verifyCsrfOrigin, type CsrfOptions } from "./csrf.ts"
+export { generateHexId, safeEqual, sha256Hex } from "./auth-core/tokens.ts"
 export {
+    createBaseEnv,
+    createBaseEnvSchema,
     createEnv,
     envBool,
     envCustom,
@@ -11,6 +14,8 @@ export {
     envNumber,
     envString,
     envUrl,
+    type BaseEnvDefaults,
+    type CreateBaseEnvOptions,
     type CreateEnvOptions,
     type EnvFieldBase,
     type EnvFieldSpec,

@@ -59,6 +59,14 @@
     "./assets": {
       "types": "./src/assets/index.ts",
       "default": "./src/assets/index.ts"
+    },
+    "./eleuthia": {
+      "types": "./src/eleuthia/index.ts",
+      "default": "./src/eleuthia/index.ts"
+    },
+    "./testing": {
+      "types": "./src/testing/index.ts",
+      "default": "./src/testing/index.ts"
     }
   },
   "dependencies": {
@@ -70,5 +78,13 @@
   },
   "peerDependencies": {
     "elysia": ">=2.0.0-rc.0"
+  },
+  "devDependencies": {
+    "@elysia/openapi": "^2.0.0-rc.2",
+    "elysia": "^2.0.0-rc.13",
+    "elysia-nazli": "^2.0.0"
+  },
+  "scripts": {
+    "test": "bun test"
   }
 }

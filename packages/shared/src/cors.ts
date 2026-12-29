@@ -36,3 +36,13 @@ export function createOriginValidator(appUrl?: string) {
         }
     }
 }
+
+/**
+ * Composes multiple origin validators into a single predicate (true if any matches).
+ */
+export function createOriginValidators(appUrls: readonly (string | undefined)[]) {
+    const validators = appUrls.map((url) => createOriginValidator(url))
+    return function isAllowedOrigin(request: Request): boolean {
+        return validators.some((validate) => validate(request))
+    }
+}

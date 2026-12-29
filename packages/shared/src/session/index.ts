@@ -4,6 +4,7 @@ export {
     type LocalAuthProvider,
 } from "./plugin.ts"
 export { SessionRevocationCache } from "./revocation.ts"
+export { syncAppRoles, type SyncAppRolesOptions } from "./sync-roles.ts"
 export type {
     AuthKind,
     AuthSession,

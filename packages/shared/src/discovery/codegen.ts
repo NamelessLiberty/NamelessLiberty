@@ -421,3 +421,153 @@ export async function generateDiscoveryTypes(
         changed,
     }
 }
+
+export interface RunDiscoveryTypesSyncCliOptions {
+    appId: string
+    defaultPort: number
+    outputPath: string
+    argv?: readonly string[]
+}
+
+/**
+ * Shared CLI runner for `bun run discovery:types` scripts across apps.
+ */
+export async function runDiscoveryTypesSyncCli(
+    options: RunDiscoveryTypesSyncCliOptions,
+): Promise<void> {
+    const { applySignedPeerHeaders } = await import("./auth.ts")
+    const { normalizeAppId, parseDevPortRange, parseSeedsList, resolveInternalPodUrl } =
+        await import("./network.ts")
+
+    const args = options.argv ?? process.argv.slice(2)
+    const explicitApps: Record<string, string> = {}
+    for (let i = 0; i < args.length; i++) {
+        if (args[i] === "--url" && args[i + 1]) {
+            const pair = args[i + 1]!
+            const eq = pair.indexOf("=")
+            if (eq > 0) {
+                const appId = normalizeAppId(pair.slice(0, eq))
+                const url = pair.slice(eq + 1).trim()
+                if (appId && url) explicitApps[appId] = url
+            }
+            i++
+        }
+    }
+
+    let targets: Array<{ appId: string; openApiUrl: string; headers?: Record<string, string> }>
+    if (Object.keys(explicitApps).length > 0) {
+        targets = Object.entries(explicitApps).map(([appId, openApiUrl]) => ({
+            appId,
+            openApiUrl,
+        }))
+    } else {
+        const secret = Bun.env.INTERNAL_SERVICE_SECRET?.trim() ?? ""
+        if (!secret) {
+            console.warn(
+                "[discovery:types] INTERNAL_SERVICE_SECRET is not set; pass explicit --url appId=http://.../openapi/json flags.",
+            )
+            console.log(
+                "[discovery:types] No peers found. Leaving existing discovery.gen.d.ts untouched.",
+            )
+            return
+        }
+
+        const selfPort = Number(Bun.env.ELYSIA_PORT ?? options.defaultPort)
+        const selfUrl = resolveInternalPodUrl({
+            explicitUrl: Bun.env.DISCOVERY_URL?.trim() || undefined,
+            port: selfPort,
+        })
+        const candidates = new Set<string>(parseSeedsList(Bun.env.DISCOVERY_SEEDS))
+        const range = parseDevPortRange(Bun.env.DISCOVERY_DEV_PORTS) ?? [11000, 11030]
+        if (range) {
+            for (let port = range[0]; port <= range[1]; port++) {
+                candidates.add(`http://127.0.0.1:${port}`)
+            }
+        }
+
+        const discovered = new Map<
+            string,
+            { appId: string; openApiUrl: string; headers?: Record<string, string> }
+        >()
+        const instanceId = crypto.randomUUID()
+
+        await Promise.allSettled(
+            [...candidates].map(async (baseUrl) => {
+                if (baseUrl === selfUrl) return
+                const path = "/_discovery/state"
+                const headers = new Headers()
+                applySignedPeerHeaders(headers, {
+                    secret,
+                    method: "GET",
+                    pathAndQuery: path,
+                    sourceApp: `${options.appId}-cli`,
+                    sourceInstance: instanceId,
+                    mode: "direct",
+                    hop: 1,
+                })
+                const res = await fetch(`${baseUrl}${path}`, {
+                    headers,
+                    signal: AbortSignal.timeout(400),
+                })
+                if (!res.ok) return
+                const data = (await res.json()) as {
+                    self?: { appId: string; internalUrl: string; openApiSpecPath?: string }
+                    pods?: Array<{ appId: string; internalUrl: string; openApiSpecPath?: string }>
+                }
+                const records = [
+                    ...(data.self ? [data.self] : []),
+                    ...(Array.isArray(data.pods) ? data.pods : []),
+                ]
+                for (const rec of records) {
+                    if (!rec.appId || rec.appId === options.appId || discovered.has(rec.appId)) {
+                        continue
+                    }
+                    const specPath = rec.openApiSpecPath ?? "/openapi/json"
+                    const specHeaders = new Headers()
+                    applySignedPeerHeaders(specHeaders, {
+                        secret,
+                        method: "GET",
+                        pathAndQuery: specPath,
+                        sourceApp: `${options.appId}-cli`,
+                        sourceInstance: instanceId,
+                        mode: "direct",
+                        hop: 1,
+                    })
+                    const headerRecord: Record<string, string> = {}
+                    specHeaders.forEach((v, k) => {
+                        headerRecord[k] = v
+                    })
+                    discovered.set(rec.appId, {
+                        appId: rec.appId,
+                        openApiUrl: `${rec.internalUrl.replace(/\/+$/, "")}${specPath}`,
+                        headers: headerRecord,
+                    })
+                }
+            }),
+        )
+
+        targets = [...discovered.values()]
+    }
+
+    if (targets.length === 0) {
+        console.log(
+            "[discovery:types] No peers found. Leaving existing discovery.gen.d.ts untouched.",
+        )
+        return
+    }
+
+    const result = await generateDiscoveryTypes(targets, { outputPath: options.outputPath })
+    console.log(
+        JSON.stringify(
+            {
+                outputPath: result.outputPath,
+                syncedApps: result.syncedApps,
+                skippedApps: result.skippedApps,
+                failedApps: result.failedApps,
+                changed: result.changed,
+            },
+            null,
+            2,
+        ),
+    )
+}

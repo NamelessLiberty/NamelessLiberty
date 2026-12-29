@@ -1003,6 +1003,11 @@
         "@noble/post-quantum": "^0.8.1",
         "@simplewebauthn/server": "^13.1.1",
       },
+      "devDependencies": {
+        "@elysia/openapi": "^2.0.0-rc.2",
+        "elysia": "^2.0.0-rc.13",
+        "elysia-nazli": "^2.0.0",
+      },
       "peerDependencies": {
         "elysia": ">=2.0.0-rc.0",
       },
@@ -2866,28 +2871,6 @@
     "@logtape/otel/@opentelemetry/sdk-logs": ["@opentelemetry/sdk-logs@0.219.0", "", { "dependencies": { "@opentelemetry/api-logs": "0.219.0", "@opentelemetry/core": "2.8.0", "@opentelemetry/resources": "2.8.0", "@opentelemetry/semantic-conventions": "^1.29.0" }, "peerDependencies": { "@opentelemetry/api": ">=1.4.0 <1.10.0" } }, "sha512-s6lTKRakaPClvKoWHRChxnXjDMkM/TQ30ff78jN6EBGf7MI7VzANE5PU3f4z9qDUudWjvZjOLHG0rBnBKYvoXA=="],
 
     "@mapbox/node-pre-gyp/https-proxy-agent": ["https-proxy-agent@7.0.6", "", { "dependencies": { "agent-base": "^7.1.2", "debug": "4" } }, "sha512-vK9P5/iUfdl95AI+JVyUuIcVtd4ofvtrOr3HNtM2yxC9bnMbEdp3x01OhQNnjb8IJYi38VlTE3mBXwcfvywuSw=="],
-
-    "@namelessliberty/akaromi-elysia/@namelessliberty/shared": ["@namelessliberty/shared@file:packages/shared", { "dependencies": { "@elysia/eden": "^2.0.0-rc.2", "@logtape/logtape": "^2.4.3", "@logtape/otel": "^2.4.3", "@noble/post-quantum": "^0.8.1", "@simplewebauthn/server": "^13.1.1" }, "peerDependencies": { "elysia": ">=2.0.0-rc.0" } }],
-
-    "@namelessliberty/amadeus-elysia/@namelessliberty/shared": ["@namelessliberty/shared@file:packages/shared", { "dependencies": { "@elysia/eden": "^2.0.0-rc.2", "@logtape/logtape": "^2.4.3", "@logtape/otel": "^2.4.3", "@noble/post-quantum": "^0.8.1", "@simplewebauthn/server": "^13.1.1" }, "peerDependencies": { "elysia": ">=2.0.0-rc.0" } }],
-
-    "@namelessliberty/apertune-elysia/@namelessliberty/shared": ["@namelessliberty/shared@file:packages/shared", { "dependencies": { "@elysia/eden": "^2.0.0-rc.2", "@logtape/logtape": "^2.4.3", "@logtape/otel": "^2.4.3", "@noble/post-quantum": "^0.8.1", "@simplewebauthn/server": "^13.1.1" }, "peerDependencies": { "elysia": ">=2.0.0-rc.0" } }],
-
-    "@namelessliberty/astra-elysia/@namelessliberty/shared": ["@namelessliberty/shared@file:packages/shared", { "dependencies": { "@elysia/eden": "^2.0.0-rc.2", "@logtape/logtape": "^2.4.3", "@logtape/otel": "^2.4.3", "@noble/post-quantum": "^0.8.1", "@simplewebauthn/server": "^13.1.1" }, "peerDependencies": { "elysia": ">=2.0.0-rc.0" } }],
-
-    "@namelessliberty/borealis-elysia/@namelessliberty/shared": ["@namelessliberty/shared@file:packages/shared", { "dependencies": { "@elysia/eden": "^2.0.0-rc.2", "@logtape/logtape": "^2.4.3", "@logtape/otel": "^2.4.3", "@noble/post-quantum": "^0.8.1", "@simplewebauthn/server": "^13.1.1" }, "peerDependencies": { "elysia": ">=2.0.0-rc.0" } }],
-
-    "@namelessliberty/kiroshi-elysia/@namelessliberty/shared": ["@namelessliberty/shared@file:packages/shared", { "dependencies": { "@elysia/eden": "^2.0.0-rc.2", "@logtape/logtape": "^2.4.3", "@logtape/otel": "^2.4.3", "@noble/post-quantum": "^0.8.1", "@simplewebauthn/server": "^13.1.1" }, "peerDependencies": { "elysia": ">=2.0.0-rc.0" } }],
-
-    "@namelessliberty/lynx-elysia/@namelessliberty/shared": ["@namelessliberty/shared@file:packages/shared", { "dependencies": { "@elysia/eden": "^2.0.0-rc.2", "@logtape/logtape": "^2.4.3", "@logtape/otel": "^2.4.3", "@noble/post-quantum": "^0.8.1", "@simplewebauthn/server": "^13.1.1" }, "peerDependencies": { "elysia": ">=2.0.0-rc.0" } }],
-
-    "@namelessliberty/nyxis-elysia/@namelessliberty/shared": ["@namelessliberty/shared@file:packages/shared", { "dependencies": { "@elysia/eden": "^2.0.0-rc.2", "@logtape/logtape": "^2.4.3", "@logtape/otel": "^2.4.3", "@noble/post-quantum": "^0.8.1", "@simplewebauthn/server": "^13.1.1" }, "peerDependencies": { "elysia": ">=2.0.0-rc.0" } }],
-
-    "@namelessliberty/reliquary-elysia/@namelessliberty/shared": ["@namelessliberty/shared@file:packages/shared", { "dependencies": { "@elysia/eden": "^2.0.0-rc.2", "@logtape/logtape": "^2.4.3", "@logtape/otel": "^2.4.3", "@noble/post-quantum": "^0.8.1", "@simplewebauthn/server": "^13.1.1" }, "peerDependencies": { "elysia": ">=2.0.0-rc.0" } }],
-
-    "@namelessliberty/spica-elysia/@namelessliberty/shared": ["@namelessliberty/shared@file:packages/shared", { "dependencies": { "@elysia/eden": "^2.0.0-rc.2", "@logtape/logtape": "^2.4.3", "@logtape/otel": "^2.4.3", "@noble/post-quantum": "^0.8.1", "@simplewebauthn/server": "^13.1.1" }, "peerDependencies": { "elysia": ">=2.0.0-rc.0" } }],
-
-    "@namelessliberty/vex-elysia/@namelessliberty/shared": ["@namelessliberty/shared@file:packages/shared", { "dependencies": { "@elysia/eden": "^2.0.0-rc.2", "@logtape/logtape": "^2.4.3", "@logtape/otel": "^2.4.3", "@noble/post-quantum": "^0.8.1", "@simplewebauthn/server": "^13.1.1" }, "peerDependencies": { "elysia": ">=2.0.0-rc.0" } }],
 
     "@opentelemetry/context-async-hooks/@opentelemetry/api": ["@opentelemetry/api@1.9.1", "", {}, "sha512-gLyJlPHPZYdAk1JENA9LeHejZe1Ti77/pTeFm/nMXmQH/HFZlcS/O2XJB+L8fkbrNSqhdtlvjBVjxwUYanNH5Q=="],
 

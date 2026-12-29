@@ -391,3 +391,103 @@ export function createEnv<
 
     return Object.freeze(result) as Readonly<InferEnv<Schema> & InferEnv<Extended>>
 }
+
+export interface BaseEnvDefaults {
+    readonly id: string
+    readonly elysiaPort: number
+    readonly nextPort: number
+    readonly discoveryPortRangeParser: (raw: string) => readonly [number, number] | undefined
+    readonly seedsListParser: (raw: string) => string[] | undefined
+    readonly udpPortParser: (raw: string) => number | false | undefined
+    readonly oidcIssuerUsesSelfPort?: boolean
+}
+
+/**
+ * Returns the standard NamelessLiberty Elysia environment schema fields shared across apps.
+ */
+export function createBaseEnvSchema(defaults: BaseEnvDefaults) {
+    return {
+        NODE_ENV: envString({
+            choices: ["development", "production", "test"] as const,
+            default: "development",
+        }),
+        BUN_ENV: envString({
+            choices: ["development", "production", "test"] as const,
+            optional: true,
+        }),
+        PORT: envNumber({
+            key: "ELYSIA_PORT",
+            default: defaults.elysiaPort,
+            int: true,
+            min: 1,
+            max: 65_535,
+        }),
+        NEXT_URL: envUrl({ default: `http://localhost:${defaults.nextPort}` }),
+        BASE_DOMAIN: envString({ default: "localhost" }),
+        DATABASE_URL: envString({ optional: true }),
+        REDIS_URL: envString({ optional: true }),
+        INTERNAL_SERVICE_SECRET: envString({
+            required: true,
+            description: "Shared HMAC secret for peer discovery and proxying",
+        }),
+        S3_URL: envUrl({ optional: true }),
+        S3_REGION: envString({ default: "us-east-1" }),
+        S3_ACCESS_KEY: envString({ optional: true }),
+        S3_SECRET_KEY: envString({ optional: true }),
+        S3_BUCKET: envString({ default: `${defaults.id}-assets` }),
+        DISCOVERY_URL: envUrl({ optional: true }),
+        DISCOVERY_DNS: envString({ optional: true }),
+        DISCOVERY_SEEDS: envCustom({
+            parse: defaults.seedsListParser,
+            default: [] as string[],
+        }),
+        DISCOVERY_DEV_PORTS: envCustom({
+            parse: defaults.discoveryPortRangeParser,
+            optional: true,
+        }),
+        DISCOVERY_UDP_PORT: envCustom({
+            parse: defaults.udpPortParser,
+            optional: true,
+        }),
+        DISCOVERY_AUTO_SYNC_TYPES: envBool({ default: false }),
+        OTEL_EXPORTER_OTLP_ENDPOINT: envUrl({ optional: true }),
+    }
+}
+
+export interface CreateBaseEnvOptions<
+    Extra extends Record<string, EnvFieldSpec<any, any>> = {},
+> extends BaseEnvDefaults {
+    readonly extra?: Extra
+    readonly skipValidation?: boolean
+    readonly source?: Record<string, string | undefined>
+}
+
+/**
+ * Convenience wrapper around `createEnv` that includes all standard NamelessLiberty
+ * Elysia env fields and derived defaults (`ELYSIA_URL`, `OIDC_ISSUER`, `MODE`).
+ */
+export function createBaseEnv<
+    const Extra extends Record<string, EnvFieldSpec<any, any>> = {},
+>(options: CreateBaseEnvOptions<Extra>) {
+    const base = createBaseEnvSchema(options)
+    const schema = {
+        ...base,
+        ...(options.extra ?? ({} as Extra)),
+    }
+    return createEnv(schema, {
+        source: options.source,
+        skipValidation: options.skipValidation,
+        extend: (e) => ({
+            ELYSIA_URL: envUrl({ default: `http://localhost:${e.PORT}` }),
+            OIDC_ISSUER: envUrl({
+                default:
+                    e.NODE_ENV === "production" && e.BASE_DOMAIN !== "localhost"
+                        ? `https://eleuthia.${e.BASE_DOMAIN}`
+                        : options.oidcIssuerUsesSelfPort
+                          ? `http://localhost:${e.PORT}`
+                          : "http://localhost:11000",
+            }),
+            MODE: envString({ default: e.BUN_ENV ?? e.NODE_ENV }),
+        }),
+    })
+}

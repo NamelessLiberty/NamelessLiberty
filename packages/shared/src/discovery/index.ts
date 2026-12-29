@@ -491,7 +491,7 @@ export {
     normalizeAppId,
 } from "./network.ts"
 export { PeerRegistry } from "./registry.ts"
-export { generateDiscoveryTypes } from "./codegen.ts"
+export { generateDiscoveryTypes, runDiscoveryTypesSyncCli } from "./codegen.ts"
 export {
     DISCOVERY_GOSSIP_PATH,
     DISCOVERY_EVENTS_PATH,
