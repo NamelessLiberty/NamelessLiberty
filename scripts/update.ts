@@ -29,8 +29,8 @@
  * ============================================================================
  */
 
-import { existsSync, readFileSync, writeFileSync } from "node:fs"
-import { resolve } from "node:path"
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
+import { relative, resolve } from "node:path"
 import { askConfirm, selectMany, selectOne } from "./lib/tui"
 
 interface RootConfig {
@@ -39,6 +39,7 @@ interface RootConfig {
 
 interface PackageJson {
   name?: string
+  workspaces?: string[] | { packages?: string[] }
   dependencies?: Record<string, string>
   devDependencies?: Record<string, string>
   peerDependencies?: Record<string, string>
@@ -50,6 +51,7 @@ const ROOT_DIR = resolve(import.meta.dir, "..")
 const CONFIG_PATH = resolve(ROOT_DIR, "namelessliberty.json")
 const DEP_FIELDS = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"] as const
 const SKIP_PREFIXES = ["workspace:", "catalog:", "file:", "link:", "git+", "http:", "https:", "github:"]
+const SKIP_DIRS = new Set(["node_modules", ".git", ".next", ".output", ".wxt", "dist", "build", ".turbo", "coverage", ".cache"])
 
 function printHelp() {
   console.log(`
@@ -80,14 +82,76 @@ function loadAppDirs(): { name: string; dir: string }[] {
     .filter((a) => existsSync(resolve(a.dir, "package.json")))
 }
 
-function shouldSkipSpec(spec: string): boolean {
-  return SKIP_PREFIXES.some((p) => spec.startsWith(p))
+function normalizePathKey(p: string): string {
+  const resolved = resolve(p)
+  return process.platform === "win32" ? resolved.toLowerCase() : resolved
+}
+
+function formatRelativePath(p: string): string {
+  return relative(ROOT_DIR, p).replace(/\\/g, "/") || "package.json"
+}
+
+function loadWorkspaceMatchers(): Bun.Glob[] {
+  const rootPkgPath = resolve(ROOT_DIR, "package.json")
+  if (!existsSync(rootPkgPath)) return []
+  const rootPkg = JSON.parse(readFileSync(rootPkgPath, "utf-8").replace(/^\uFEFF/, "")) as PackageJson
+  const patterns = Array.isArray(rootPkg.workspaces) ? rootPkg.workspaces : (rootPkg.workspaces?.packages ?? [])
+  return patterns.filter((p) => !p.startsWith("!")).map((p) => new Bun.Glob(p))
+}
+
+function isInRootWorkspace(pkgDir: string, matchers: Bun.Glob[]): boolean {
+  const rel = relative(ROOT_DIR, pkgDir).replace(/\\/g, "/")
+  if (rel === "") return true
+  if (rel.startsWith("..")) return false
+  return matchers.some((matcher) => matcher.match(rel))
+}
+
+function findPackageJsons(rootDir: string, excludeDirKeys = new Set<string>()): string[] {
+  const results: string[] = []
+
+  function walk(dir: string) {
+    let entries
+    try {
+      entries = readdirSync(dir, { withFileTypes: true })
+    } catch {
+      return
+    }
+    for (const entry of entries) {
+      if (entry.isDirectory()) {
+        if (SKIP_DIRS.has(entry.name)) continue
+        const childDir = resolve(dir, entry.name)
+        if (excludeDirKeys.has(normalizePathKey(childDir))) continue
+        walk(childDir)
+      } else if (entry.isFile() && entry.name === "package.json") {
+        results.push(resolve(dir, entry.name))
+      }
+    }
+  }
+
+  walk(rootDir)
+  const rootPkgKey = normalizePathKey(resolve(rootDir, "package.json"))
+  return results.sort((a, b) => {
+    const aIsRoot = normalizePathKey(a) === rootPkgKey
+    const bIsRoot = normalizePathKey(b) === rootPkgKey
+    if (aIsRoot !== bIsRoot) return aIsRoot ? -1 : 1
+    return a.localeCompare(b)
+  })
+}
+
+function shouldSkipSpec(spec: string, field: (typeof DEP_FIELDS)[number]): boolean {
+  const trimmed = spec.trim()
+  if (SKIP_PREFIXES.some((p) => trimmed.startsWith(p))) return true
+  if (!trimmed || trimmed === "*" || trimmed === "latest") return true
+  if (trimmed.includes("||") || trimmed.includes(" - ")) return true
+  if (field === "peerDependencies" && /^[<>]=?/.test(trimmed)) return true
+  return false
 }
 
 function extractPrefix(spec: string): string {
-  if (spec.startsWith("^")) return "^"
-  if (spec.startsWith("~")) return "~"
-  return "^"
+  const trimmed = spec.trim()
+  if (trimmed.startsWith("^")) return "^"
+  if (trimmed.startsWith("~")) return "~"
+  return ""
 }
 
 function extractBaseVersion(spec: string): string | null {
@@ -95,60 +159,83 @@ function extractBaseVersion(spec: string): string | null {
   if (!cleaned || cleaned.includes(" ") || cleaned.includes("||") || cleaned === "latest" || cleaned === "*") {
     return null
   }
+  // Bun.semver.order treats partial versions like "19" or "19.3" as newer than "19.3.4".
+  if (/^\d+$/.test(cleaned)) return `${cleaned}.0.0`
+  if (/^\d+\.\d+$/.test(cleaned)) return `${cleaned}.0`
+  const xMajor = cleaned.match(/^(\d+)\.[xX*](\.[xX*])?$/)
+  if (xMajor) return `${xMajor[1]}.0.0`
+  const xMinor = cleaned.match(/^(\d+\.\d+)\.[xX*]$/)
+  if (xMinor) return `${xMinor[1]}.0`
   return cleaned
 }
 
-const latestCache = new Map<string, string | null>()
+const latestCache = new Map<string, Promise<string | null>>()
 
-async function fetchLatestVersion(pkgName: string): Promise<string | null> {
-  if (latestCache.has(pkgName)) return latestCache.get(pkgName) ?? null
-  try {
-    const res = await fetch(`https://registry.npmjs.org/${encodeURIComponent(pkgName)}/latest`)
-    if (!res.ok) {
-      latestCache.set(pkgName, null)
+function fetchLatestVersion(pkgName: string): Promise<string | null> {
+  const cached = latestCache.get(pkgName)
+  if (cached) return cached
+  const promise = (async () => {
+    try {
+      const res = await fetch(`https://registry.npmjs.org/${encodeURIComponent(pkgName)}/latest`)
+      if (!res.ok) return null
+      const data = (await res.json()) as { version?: string }
+      return data.version ?? null
+    } catch {
       return null
     }
-    const data = (await res.json()) as { version?: string }
-    const version = data.version ?? null
-    latestCache.set(pkgName, version)
-    return version
-  } catch {
-    latestCache.set(pkgName, null)
-    return null
-  }
+  })()
+  latestCache.set(pkgName, promise)
+  return promise
 }
 
-async function forceUpdatePackageJson(pkgPath: string, dryRun: boolean): Promise<number> {
+async function forceUpdatePackageJson(pkgPath: string, dryRun: boolean): Promise<{ updated: number; skipped: number }> {
   const raw = readFileSync(pkgPath, "utf-8").replace(/^\uFEFF/, "")
   const pkg = JSON.parse(raw) as PackageJson
-  let updatedCount = 0
+  const candidates: { field: (typeof DEP_FIELDS)[number]; name: string; currentSpec: string }[] = []
 
   for (const field of DEP_FIELDS) {
     const deps = pkg[field]
     if (!deps) continue
-
     for (const [name, currentSpec] of Object.entries(deps)) {
-      if (shouldSkipSpec(currentSpec)) continue
-      const latest = await fetchLatestVersion(name)
-      if (!latest) continue
-      const currentVersion = extractBaseVersion(currentSpec)
-      if (currentVersion && Bun.semver.order(latest, currentVersion) < 0) {
-        console.log(`  [skip] [${field}] ${name}: current ${currentSpec} is newer than latest ${latest}`)
-        continue
-      }
-      const nextSpec = `${extractPrefix(currentSpec)}${latest}`
-      if (nextSpec !== currentSpec) {
-        console.log(`  [${field}] ${name}: ${currentSpec} -> ${nextSpec}`)
-        deps[name] = nextSpec
-        updatedCount++
-      }
+      if (shouldSkipSpec(currentSpec, field)) continue
+      candidates.push({ field, name, currentSpec })
     }
+  }
+
+  const uniqueNames = [...new Set(candidates.map((c) => c.name))]
+  const resolved = new Map(await Promise.all(uniqueNames.map(async (name) => [name, await fetchLatestVersion(name)] as const)))
+
+  const logs: string[] = []
+  let updatedCount = 0
+  let skippedCount = 0
+
+  for (const { field, name, currentSpec } of candidates) {
+    const latest = resolved.get(name) ?? null
+    if (!latest) continue
+    const currentVersion = extractBaseVersion(currentSpec)
+    if (currentVersion && Bun.semver.order(latest, currentVersion) < 0) {
+      logs.push(`    [skip] [${field}] ${name}: current ${currentSpec} is newer than latest ${latest}`)
+      skippedCount++
+      continue
+    }
+    const nextSpec = `${extractPrefix(currentSpec)}${latest}`
+    if (nextSpec !== currentSpec) {
+      logs.push(`    [${field}] ${name}: ${currentSpec} -> ${nextSpec}`)
+      const deps = pkg[field]
+      if (deps) deps[name] = nextSpec
+      updatedCount++
+    }
+  }
+
+  if (logs.length > 0) {
+    console.log(`  ${formatRelativePath(pkgPath)}`)
+    for (const line of logs) console.log(line)
   }
 
   if (updatedCount > 0 && !dryRun) {
     writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + "\n", "utf-8")
   }
-  return updatedCount
+  return { updated: updatedCount, skipped: skippedCount }
 }
 
 function runBunUpdate(dir: string, dryRun: boolean): boolean {
@@ -249,15 +336,55 @@ async function main() {
     }
   }
 
+  const appDirKeys = new Set(apps.map((a) => normalizePathKey(a.dir)))
+  const rootDirKey = normalizePathKey(ROOT_DIR)
+  const workspaceMatchers = loadWorkspaceMatchers()
+  const seenPkgKeys = new Set<string>()
+  const standaloneBunUpdateDirs = new Set<string>()
+  let shouldRunRootBunUpdate = false
+
   for (const target of targets) {
-    console.log(`\n=== Updating ${target.name} (${force ? "force" : "standard"}${dryRun ? ", dry-run" : ""}) ===`)
-    const pkgPath = resolve(target.dir, "package.json")
-    if (force) {
-      const count = await forceUpdatePackageJson(pkgPath, dryRun)
-      if (count === 0) console.log("  All dependencies already at latest.")
+    const isRoot = normalizePathKey(target.dir) === rootDirKey
+    const pkgPaths = findPackageJsons(target.dir, isRoot ? appDirKeys : undefined).filter((p) => {
+      const key = normalizePathKey(p)
+      if (seenPkgKeys.has(key)) return false
+      seenPkgKeys.add(key)
+      return true
+    })
+
+    console.log(`\n=== Updating ${target.name} (${force ? "force" : "standard"}${dryRun ? ", dry-run" : ""}, ${pkgPaths.length} package.json) ===`)
+    let targetUpdated = 0
+    for (const pkgPath of pkgPaths) {
+      const pkgDir = resolve(pkgPath, "..")
+      if (isInRootWorkspace(pkgDir, workspaceMatchers)) {
+        shouldRunRootBunUpdate = true
+      } else if (existsSync(resolve(pkgDir, "bun.lock")) || existsSync(resolve(pkgDir, "bun.lockb"))) {
+        standaloneBunUpdateDirs.add(pkgDir)
+      }
+
+      if (force) {
+        const { updated } = await forceUpdatePackageJson(pkgPath, dryRun)
+        targetUpdated += updated
+      }
     }
-    if (!runBunUpdate(target.dir, dryRun)) {
-      console.error(`Failed to update ${target.name}`)
+    if (force && targetUpdated === 0) {
+      console.log("  All dependencies already at latest.")
+    }
+  }
+
+  if (shouldRunRootBunUpdate) {
+    console.log(`\n=== Running bun update in Root${dryRun ? " (dry-run)" : ""} ===`)
+    if (!runBunUpdate(ROOT_DIR, dryRun)) {
+      console.error("Failed to run bun update in Root")
+      process.exit(1)
+    }
+  }
+
+  for (const dir of standaloneBunUpdateDirs) {
+    const label = formatRelativePath(resolve(dir, "package.json"))
+    console.log(`\n=== Running bun update for ${label}${dryRun ? " (dry-run)" : ""} ===`)
+    if (!runBunUpdate(dir, dryRun)) {
+      console.error(`Failed to run bun update in ${dir}`)
       process.exit(1)
     }
   }
