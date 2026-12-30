@@ -396,7 +396,7 @@ export interface BaseEnvDefaults {
     readonly id: string
     readonly elysiaPort: number
     readonly nextPort: number
-    readonly discoveryPortRangeParser: (raw: string) => readonly [number, number] | undefined
+    readonly discoveryPortRangeParser: (raw: string) => readonly [number, number] | false | undefined
     readonly seedsListParser: (raw: string) => string[] | undefined
     readonly udpPortParser: (raw: string) => number | false | undefined
     readonly oidcIssuerUsesSelfPort?: boolean

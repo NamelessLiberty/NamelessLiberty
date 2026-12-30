@@ -11,7 +11,8 @@
     "Hephaestus",
     "*/Next",
     "*/Elysia",
-    "*/Lib"
+    "*/Lib",
+    "*/Extensions/*"
   ],
   "overrides": {
     "@NamelessLiberty/hephaestus": "workspace:*"
