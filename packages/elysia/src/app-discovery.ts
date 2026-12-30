@@ -36,11 +36,21 @@ function matchesSecret(provided: string | null, expected: string | undefined): b
   return timingSafeEqual(a, b)
 }
 
+const BLOCKED_METADATA_HOSTS = new Set(["169.254.169.254", "metadata.google.internal", "metadata.internal"])
+
+function isBlockedHost(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "")
+  if (BLOCKED_METADATA_HOSTS.has(host)) return true
+  if (host.startsWith("169.254.") || host.startsWith("::ffff:169.254.") || host.startsWith("fe80:")) return true
+  return false
+}
+
 function validateHttpBaseUrl(raw: string): URL | null {
   try {
     const parsed = new URL(raw)
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null
     if (parsed.username || parsed.password) return null
+    if (isBlockedHost(parsed.hostname)) return null
     return parsed
   } catch {
     return null
@@ -86,9 +96,18 @@ export function resolveElysiaUrl(appUrl: string, elysiaPort: number): string {
   }
 }
 
-async function proxyToTarget(sourceAppId: string, targetBase: string, path: string, request: Request, method: string, parsedBody: unknown, trustProxyHeaders: boolean): Promise<Response> {
+async function proxyToTarget(
+  sourceAppId: string,
+  targetBase: string,
+  allowedOrigins: ReadonlySet<string>,
+  path: string,
+  request: Request,
+  method: string,
+  parsedBody: unknown,
+  trustProxyHeaders: boolean,
+): Promise<Response> {
   const baseUrl = validateHttpBaseUrl(targetBase)
-  if (!baseUrl) {
+  if (!baseUrl || !allowedOrigins.has(baseUrl.origin)) {
     return Response.json({ error: "Invalid upstream target" }, { status: HTTP_BAD_GATEWAY })
   }
   if (!isSafeProxyPath(path)) {
@@ -103,7 +122,11 @@ async function proxyToTarget(sourceAppId: string, targetBase: string, path: stri
   } catch {
     return Response.json({ error: "Invalid proxy target" }, { status: HTTP_BAD_REQUEST })
   }
-  if (resolved.origin !== baseUrl.origin || (basePath && !resolved.pathname.startsWith(`${basePath}/`) && resolved.pathname !== basePath)) {
+  if (
+    resolved.origin !== baseUrl.origin ||
+    !allowedOrigins.has(resolved.origin) ||
+    (basePath && !resolved.pathname.startsWith(`${basePath}/`) && resolved.pathname !== basePath)
+  ) {
     return Response.json({ error: "Invalid proxy target" }, { status: HTTP_BAD_REQUEST })
   }
 
@@ -116,7 +139,7 @@ async function proxyToTarget(sourceAppId: string, targetBase: string, path: stri
     if (val) headers.set(key, val)
   }
 
-  const targetUrl = resolved.toString()
+  const targetUrl = new URL(`${resolved.pathname}${resolved.search}`, baseUrl.origin).toString()
   const hasBody = method !== "GET" && method !== "HEAD" && parsedBody !== undefined
 
   let body: BodyInit | undefined
@@ -141,7 +164,7 @@ async function proxyToTarget(sourceAppId: string, targetBase: string, path: stri
   try {
     const hasCookie = headers.has("cookie")
     console.info(`[proxy:${sourceAppId}] -> ${method} ${targetUrl} (cookie=${hasCookie ? "yes" : "no"})`)
-    const upstream = await fetch(targetUrl, { method, headers, body })
+    const upstream = await fetch(targetUrl, { method, headers, body, redirect: "manual" })
     console.info(`[proxy:${sourceAppId}] <- ${method} ${targetUrl} ${upstream.status}`)
     const resHeaders = new Headers()
     for (const key of ["content-type", "cache-control"] as const) {
@@ -277,7 +300,16 @@ export function appDiscoveryPlugin({ app, eleuthiaUrl, serviceSecret, intervalMs
       return Response.json({ error: `Unknown app '${targetApp}'` }, { status: HTTP_NOT_FOUND })
     }
 
-    return proxyToTarget(app.id, targetBase, new URL(request.url).pathname, request, request.method, body, trustProxyHeaders)
+    const allowedOrigins = new Set<string>()
+    const eleuthiaParsed = validateHttpBaseUrl(base)
+    if (eleuthiaParsed) allowedOrigins.add(eleuthiaParsed.origin)
+    for (const entry of discoveredApps.values()) {
+      if (!entry.elysiaUrl) continue
+      const parsed = validateHttpBaseUrl(entry.elysiaUrl)
+      if (parsed) allowedOrigins.add(parsed.origin)
+    }
+
+    return proxyToTarget(app.id, targetBase, allowedOrigins, new URL(request.url).pathname, request, request.method, body, trustProxyHeaders)
   }
 
   return new Elysia({ name: `app-discovery-${app.id}` })

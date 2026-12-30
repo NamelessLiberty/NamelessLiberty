@@ -60,9 +60,14 @@ const SILENCED_LOG_PATHS = new Set([
     "/_discovery/events",
 ])
 
+function stripTrailingSlashes(path: string): string {
+    let end = path.length
+    while (end > 1 && path.charCodeAt(end - 1) === 47) end--
+    return end === path.length ? path : path.slice(0, end)
+}
+
 export function shouldSkipHttpLog(ctx: { path: string }): boolean {
-    const normalized = ctx.path.length > 1 ? ctx.path.replace(/\/+$/, "") : ctx.path
-    return SILENCED_LOG_PATHS.has(normalized)
+    return SILENCED_LOG_PATHS.has(stripTrailingSlashes(ctx.path))
 }
 
 export function formatHttpLog(

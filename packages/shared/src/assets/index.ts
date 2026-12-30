@@ -55,7 +55,10 @@ export function createAssets<const AppId extends string>(options: CreateAssetsOp
     const bucket = options.s3.bucket?.trim() || `${appId}-assets`
     const region = options.s3.region?.trim() || "us-east-1"
     const maxBytes = options.maxBytes ?? DEFAULT_MAX_ASSET_BYTES
-    const publicPrefix = (options.publicPrefix ?? "/elysia").replace(/\/+$/, "")
+    const rawPrefix = options.publicPrefix ?? "/elysia"
+    let prefixEnd = rawPrefix.length
+    while (prefixEnd > 0 && rawPrefix.charCodeAt(prefixEnd - 1) === 47) prefixEnd--
+    const publicPrefix = prefixEnd === rawPrefix.length ? rawPrefix : rawPrefix.slice(0, prefixEnd)
     const routePrefix = `/${appId}/assets` as `/${Lowercase<AppId>}/assets`
     const assetMarker = `${routePrefix}/`
     const cacheControl = options.cacheControl ?? "public, max-age=31536000, immutable"

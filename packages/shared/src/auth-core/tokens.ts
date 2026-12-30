@@ -55,19 +55,27 @@ export function generateRefreshToken(config: TokenPrefixConfig): string {
     return `${config.refreshPrefix}${generateRandomToken(DEFAULT_TOKEN_RANDOM_BYTES)}`
 }
 
-export function generateApiKey(config: TokenPrefixConfig): {
+export async function hashSecret(value: string): Promise<string> {
+    return Bun.password.hash(value, { algorithm: "argon2id" })
+}
+
+export async function verifySecret(value: string, hash: string): Promise<boolean> {
+    return Bun.password.verify(value, hash)
+}
+
+export async function generateApiKey(config: TokenPrefixConfig): Promise<{
     fullKey: string
     publicId: string
     secret: string
     secretHash: string
-} {
+}> {
     const publicId = randomBytes(API_KEY_PUBLIC_ID_BYTES).toString("hex")
     const secret = randomBytes(API_KEY_SECRET_BYTES).toString("base64url")
     return {
         fullKey: `${config.apiKeyPrefix}${publicId}.${secret}`,
         publicId,
         secret,
-        secretHash: sha256Hex(secret),
+        secretHash: await hashSecret(secret),
     }
 }
 

@@ -57,7 +57,10 @@ export function base32Encode(data: Uint8Array): string {
 }
 
 export function base32Decode(input: string): Uint8Array {
-    const cleaned = input.toUpperCase().replace(/=+$/, "").replace(/\s+/g, "")
+    const compact = input.toUpperCase().replace(/\s+/g, "")
+    let end = compact.length
+    while (end > 0 && compact.charCodeAt(end - 1) === 61) end--
+    const cleaned = end === compact.length ? compact : compact.slice(0, end)
     let bits = 0
     let value = 0
     const bytes: number[] = []

@@ -4,8 +4,7 @@ import {
     generateHexId,
     normalizeAppId,
     parseApiKey,
-    safeEqual,
-    sha256Hex,
+    verifySecret,
     type ApiKeyRevokedEventPayload,
     type DiscoveryLike,
     type TokenPrefixConfig,
@@ -78,7 +77,7 @@ export function createApiKeysService(options: {
             expiresAt?: string | null
         },
     ): Promise<{ apiKey: ApiKeyDto; secretKey: string }> {
-        const generated = generateApiKey(tokenConfig)
+        const generated = await generateApiKey(tokenConfig)
         const scopes = [...new Set((input.scopes ?? []).map((s) => s.trim()).filter(Boolean))]
         const allowedApps = [
             ...new Set(
@@ -187,7 +186,7 @@ export function createApiKeysService(options: {
         const row = await adapter.findApiKeyByPublicId(parsed.publicId)
         if (!row || row.disabled) return invalid
         if (row.expiresAt && row.expiresAt.getTime() <= Date.now()) return invalid
-        if (!safeEqual(sha256Hex(parsed.secret), row.secretHash)) return invalid
+        if (!(await verifySecret(parsed.secret, row.secretHash))) return invalid
 
         const appId = normalizeAppId(appIdRaw)
         if (

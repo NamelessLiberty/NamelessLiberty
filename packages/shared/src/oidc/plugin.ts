@@ -12,6 +12,7 @@ import {
     generateRandomToken,
     generateRefreshToken,
     getRequestAuthSession,
+    hashSecret,
     normalizePairingCode,
     parseScopeString,
     safeEqual,
@@ -19,6 +20,7 @@ import {
     sha256Hex,
     SigningKeyManager,
     stripAccessTokenPrefix,
+    verifySecret,
     type AccessTokenClaims,
     type TokenPrefixConfig,
 } from "../auth-core/index.ts"
@@ -264,7 +266,7 @@ export function eleuthiaOidc(options: EleuthiaOidcOptions) {
     ): Promise<boolean> {
         if (client.isPublic) return true
         if (!secret || !client.clientSecretHash) return false
-        return safeEqual(sha256Hex(secret), client.clientSecretHash)
+        return verifySecret(secret, client.clientSecretHash)
     }
 
     async function issueAuthorizationCode(params: {
@@ -1055,7 +1057,7 @@ export function eleuthiaOidc(options: EleuthiaOidcOptions) {
                           const created = await options.adapter.createClient({
                               id: generateHexId(),
                               clientId,
-                              clientSecretHash: rawSecret ? sha256Hex(rawSecret) : null,
+                              clientSecretHash: rawSecret ? await hashSecret(rawSecret) : null,
                               name: body.name.trim(),
                               description: body.description?.trim() || null,
                               logoUri: body.logoUri?.trim() || null,
