@@ -53,13 +53,14 @@ export function setAuthCookies(
         maxAge: tokens.accessTtlSeconds,
     })
 
-    // Host-only (NO Domain attribute) + Path=/auth so refresh tokens never leave the auth provider host
+    // Shared across *.domain subdomains so sibling apps can proxy /auth/refresh via discovery
     cookie[config.tokenConfig.refreshCookieName]?.set?.({
         value: tokens.refreshToken,
         httpOnly: true,
         secure: config.isProd,
         sameSite: "lax",
         path: refreshPath,
+        ...(domain ? { domain } : {}),
         maxAge: tokens.refreshTtlSeconds,
     })
 }
@@ -84,6 +85,7 @@ export function clearAuthCookies(cookie: CookieBag, config: CookieOptionsConfig)
         secure: config.isProd,
         sameSite: "lax",
         path: refreshPath,
+        ...(domain ? { domain } : {}),
         maxAge: 0,
     })
 }

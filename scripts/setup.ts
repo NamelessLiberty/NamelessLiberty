@@ -11,9 +11,9 @@
  *
  * Flags:
  *   --tui                  Launch interactive TUI (default when no flags given)
- *   --target <name>        Target to setup: infisical | mongo | rustfs | all
+ *   --target <name>        Target to setup: infisical | mongo | rustfs | cloudflared | all
  *   --only <a,b>           Comma-separated list of targets
- *   --all                  Run all setup targets
+ *   --all                  Run all setup targets (infisical, mongo, rustfs, cloudflared)
  *   --help, -h             Show this help message
  *
  * Examples:
@@ -30,6 +30,7 @@ const TARGETS = [
   { id: "infisical", label: "Infisical", script: "lib/setup-infisical.ts", hint: "Secrets & env management" },
   { id: "mongo", label: "MongoDB", script: "lib/setup-mongo.ts", hint: "Database initialization" },
   { id: "rustfs", label: "RustFS", script: "lib/setup-rustfs.ts", hint: "Object storage setup" },
+  { id: "cloudflared", label: "Cloudflared", script: "lib/setup-cloudflared.ts", hint: "Cloudflare Tunnel & routes" },
 ] as const
 
 type TargetId = (typeof TARGETS)[number]["id"]

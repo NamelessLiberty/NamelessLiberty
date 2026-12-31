@@ -14,7 +14,7 @@ volumes:
   databasus_data:
 
 include:
-  # - ./Akaromi/docker-compose.yml
+  - ./Akaromi/docker-compose.yml
   # - ./Amadeus/docker-compose.yml
   # - ./Apertune/docker-compose.yml
   # - ./Astra/docker-compose.yml
@@ -84,15 +84,15 @@ services:
       namelessliberty:
         ipv4_address: 172.28.1.15
 
-  # cloudflared:
-  #   container_name: NamelessLiberty-Cloudflared
-  #   image: cloudflare/cloudflared:latest
-  #   command: tunnel --no-autoupdate run
-  #   env_file: [./.env.cloudflared]
-  #   restart: unless-stopped
-  #   networks:
-  #     namelessliberty:
-  #       ipv4_address: 172.28.1.12
+  cloudflared:
+    container_name: NamelessLiberty-Cloudflared
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate run
+    env_file: [./.env.cloudflared]
+    restart: unless-stopped
+    networks:
+      namelessliberty:
+        ipv4_address: 172.28.1.12
 
   rustfs:
     container_name: NamelessLiberty-RustFS

@@ -102,6 +102,28 @@ function resolveHostTarget(): { hostMode: HostMode; customIp: string } {
   return { hostMode, customIp: customIp || "localhost" }
 }
 
+function hasFlag(name: string): boolean {
+  return Bun.argv.includes(`--${name}`)
+}
+
+function resolvePublicUrlMode(bunEnv: BunEnvMode, baseDomain: string): { usePublicDomain: boolean; devPrefix: boolean } {
+  if (baseDomain === "localhost") {
+    return { usePublicDomain: false, devPrefix: false }
+  }
+  if (bunEnv === "production") {
+    return { usePublicDomain: true, devPrefix: false }
+  }
+  if (hasFlag("dev-domain")) {
+    return { usePublicDomain: true, devPrefix: true }
+  }
+  if (hasFlag("no-dev-domain")) {
+    return { usePublicDomain: false, devPrefix: false }
+  }
+  const answer = prompt(`Use https://dev-<app>.${baseDomain} for browser URLs (Cloudflare Tunnel)? (y/N):`, "y")?.trim().toLowerCase()
+  const yes = answer === "" || answer === "y" || answer === "yes"
+  return { usePublicDomain: yes, devPrefix: yes }
+}
+
 function resolveBaseDomain(bunEnv: BunEnvMode, currentDomain?: string): string {
   const fromArg = parseFlag("domain") ?? parseFlag("base-domain")
   const defaultDomain = currentDomain ?? (bunEnv === "production" ? "" : "localhost")
@@ -421,11 +443,29 @@ function loadAppExtraEnvs(
   return result
 }
 
+function buildDiscoverySeeds(config: RootConfig, currentApp: string, hostFor: (dockerName: string) => string): string {
+  const seeds: string[] = []
+  for (const [name, entry] of Object.entries(config.apps ?? {})) {
+    if (name === "Hephaestus" || name === currentApp) continue
+    const enabled = typeof entry === "boolean" ? entry : entry?.enabled !== false
+    if (!enabled) continue
+    const lower = name.toLowerCase()
+    const cfgPath = resolve(ROOT_DIR, name, `${lower}.json`)
+    if (!existsSync(cfgPath)) continue
+    const cfg = JSON.parse(readFileSync(cfgPath, "utf-8")) as AppConfig
+    if (typeof cfg.elysia?.port !== "number") continue
+    seeds.push(`http://${hostFor(lower)}:${cfg.elysia.port}`)
+  }
+  return seeds.join(",")
+}
+
 function buildAppEnvs(
   app: string,
+  rootConfig: RootConfig,
   bunEnv: BunEnvMode,
   hostTarget: { hostMode: HostMode; customIp: string },
   baseDomain: string,
+  publicUrlMode: { usePublicDomain: boolean; devPrefix: boolean },
   infisicalEnv: string,
   folderPath: string,
   projectId: string,
@@ -442,9 +482,12 @@ function buildAppEnvs(
   const nextPort = appCfg.next?.port ?? 10000
   const elysiaPort = appCfg.elysia?.port ?? 11000
 
-  const appUrl = isProd ? `https://${lower}.${baseDomain}` : `http://${hostFor(lower)}:${nextPort}`
-  const elysiaUrl = isProd ? `https://${lower}.${baseDomain}` : `http://${hostFor(lower)}:${elysiaPort}`
-  const eleuthiaUrl = isProd ? `https://eleuthia.${baseDomain}` : `http://${hostFor("eleuthia")}:11000`
+  const urlPrefix = publicUrlMode.devPrefix ? "dev-" : ""
+  const appUrl = publicUrlMode.usePublicDomain ? `https://${urlPrefix}${lower}.${baseDomain}` : `http://${hostFor(lower)}:${nextPort}`
+  const elysiaUrl = publicUrlMode.usePublicDomain ? `https://${urlPrefix}${lower}.${baseDomain}` : `http://${hostFor(lower)}:${elysiaPort}`
+  const eleuthiaUrl = publicUrlMode.usePublicDomain ? `https://${urlPrefix}eleuthia.${baseDomain}` : `http://${hostFor("eleuthia")}:11000`
+  const discoveryUrl = hostTarget.hostMode === "docker" ? `http://${hostFor(lower)}:${elysiaPort}` : (lookup("DISCOVERY_URL") ?? "")
+  const discoverySeeds = hostTarget.hostMode === "docker" ? buildDiscoverySeeds(rootConfig, app, hostFor) : (lookup("DISCOVERY_SEEDS") ?? "")
 
   const rateLimitSecret = lookup("RATE_LIMIT_SECRET") ?? randomBytes(32).toString("hex")
   const encryptionKey = lookup("ENCRYPTION_KEY") ?? randomBytes(32).toString("hex")
@@ -482,6 +525,7 @@ function buildAppEnvs(
     ELYSIA_URL: elysiaUrl,
     NEXT_URL: appUrl,
     APP_URL: appUrl,
+    OIDC_ISSUER: eleuthiaUrl,
     ENCRYPTION_KEY: encryptionKey,
     INTERNAL_SERVICE_SECRET: internalServiceSecret,
     RATE_LIMIT_SECRET: rateLimitSecret,
@@ -501,6 +545,8 @@ function buildAppEnvs(
     S3_REGION: s3Region,
     S3_SECRET_KEY: s3SecretKey,
     S3_URL: s3Url,
+    DISCOVERY_URL: discoveryUrl,
+    DISCOVERY_SEEDS: discoverySeeds,
   }
 
   Object.assign(
@@ -545,6 +591,7 @@ async function main() {
   const bunEnv = resolveBunEnv()
   const baseDomain = resolveBaseDomain(bunEnv, config.domain)
   const hostTarget = resolveHostTarget()
+  const publicUrlMode = resolvePublicUrlMode(bunEnv, baseDomain)
 
   updateConfigFiles(config, appNames, infisicalEnv, projectId, baseDomain)
   console.log(`Updated namelessliberty.json and app configs (env=${infisicalEnv}, projectId=${projectId}, domain=${baseDomain}).`)
@@ -570,7 +617,7 @@ async function main() {
       }
     }
 
-    const appEnvs = buildAppEnvs(app, bunEnv, hostTarget, baseDomain, infisicalEnv, folderPath, projectId, internalServiceSecret)
+    const appEnvs = buildAppEnvs(app, config, bunEnv, hostTarget, baseDomain, publicUrlMode, infisicalEnv, folderPath, projectId, internalServiceSecret)
     const writtenPath = writeAppDotEnv(app, appEnvs)
     const examplePath = writeAppEnvExample(app, appEnvs)
     console.log(`[${app}] Wrote ${Object.keys(appEnvs).length} env keys to ${writtenPath} and ${examplePath}`)
