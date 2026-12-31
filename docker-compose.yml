@@ -14,13 +14,13 @@ volumes:
   databasus_data:
 
 include:
-  - ./Akaromi/docker-compose.yml
+  # - ./Akaromi/docker-compose.yml
   # - ./Amadeus/docker-compose.yml
   # - ./Apertune/docker-compose.yml
   # - ./Astra/docker-compose.yml
   # - ./Borealis/docker-compose.yml
   - ./Eleuthia/docker-compose.yml
-  # - ./Kiroshi/docker-compose.yml
+  - ./Kiroshi/docker-compose.yml
   # - ./Lynx/docker-compose.yml
   # - ./Minerva/docker-compose.yml
   # - ./Nyxis/docker-compose.yml

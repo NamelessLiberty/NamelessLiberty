@@ -1,3 +1,5 @@
 {
-  "SEARXNG_URL": "value(http://{host:searxng}:8080)"
+  "OIDC_ISSUER": "value({eleuthiaUrl})",
+  "SEARXNG_URL": "value(http://{host:searxng}:8080)",
+  "SEARXNG_SECRET": "generate(32, hex)"
 }

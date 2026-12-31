@@ -2,7 +2,6 @@ import { createHash, timingSafeEqual } from "node:crypto"
 import { RedisClient } from "bun"
 import { Elysia, t } from "elysia"
 import type { AnySchema, UnwrapSchema } from "elysia"
-import { DEFAULT_RATE_LIMIT, DEFAULT_RATE_LIMIT_WINDOW_MS, MIN_RATE_LIMIT, MIN_RATE_LIMIT_WINDOW_MS } from "./constants"
 
 const HTTP_UNAUTHORIZED = 401
 const HTTP_FORBIDDEN = 403
@@ -14,25 +13,11 @@ function matchesSecret(provided: string | null, expected: string | undefined): b
   return timingSafeEqual(a, b)
 }
 
-export const rateLimitConfigSchema = t.Object({
-  limit: t.Number({ minimum: MIN_RATE_LIMIT }),
-  windowMs: t.Number({ minimum: MIN_RATE_LIMIT_WINDOW_MS }),
-})
-
-export const DEFAULT_RATE_LIMIT_CONFIG = {
-  limit: DEFAULT_RATE_LIMIT,
-  windowMs: DEFAULT_RATE_LIMIT_WINDOW_MS,
-}
-
-export const baseConfigProperties = {
-  rateLimit: rateLimitConfigSchema,
-}
+export const baseConfigProperties = {}
 
 export const baseConfigSchema = t.Object(baseConfigProperties)
 
-export const BASE_CONFIG_DEFAULTS = {
-  rateLimit: DEFAULT_RATE_LIMIT_CONFIG,
-}
+export const BASE_CONFIG_DEFAULTS = {}
 
 export interface ConfigRecord {
   id: string

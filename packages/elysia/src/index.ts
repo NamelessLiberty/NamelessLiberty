@@ -1,5 +1,5 @@
 export { appDiscoveryPlugin, resolveElysiaUrl, type AppDiscoveryMetadata, type AppDiscoveryPluginOptions } from "./app-discovery"
-export { BASE_CONFIG_DEFAULTS, baseConfigProperties, baseConfigSchema, createConfigPlugin, DEFAULT_RATE_LIMIT_CONFIG, rateLimitConfigSchema, type ConfigRecord, type ConfigStore, type CreateConfigPluginOptions } from "./config"
+export { BASE_CONFIG_DEFAULTS, baseConfigProperties, baseConfigSchema, createConfigPlugin, type ConfigRecord, type ConfigStore, type CreateConfigPluginOptions } from "./config"
 export { getUserConnectionCredential, type UserConnectionCredentialResponse } from "./connections"
 export * from "./constants"
 export { corsPlugin, type CorsPluginOptions } from "./cors"
