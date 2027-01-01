@@ -24,7 +24,7 @@ include:
   # - ./Lynx/docker-compose.yml
   # - ./Minerva/docker-compose.yml
   # - ./Nyxis/docker-compose.yml
-  # - ./Reliquary/docker-compose.yml
+  - ./Reliquary/docker-compose.yml
   # - ./Spica/docker-compose.yml
   # - ./Vex/docker-compose.yml
 

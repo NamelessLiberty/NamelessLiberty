@@ -1,0 +1,1 @@
+every *Trigger component has already button built in dont add another one

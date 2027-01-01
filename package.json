@@ -34,7 +34,8 @@
     "setup": "bun scripts/setup.ts",
     "infisical-get": "bun scripts/run.ts infisical-get",
     "infisical-push": "bun scripts/run.ts infisical-push",
-    "compose": "bun scripts/compose.ts"
+    "compose": "bun scripts/compose.ts",
+    "reliquary:codegen": "bun scripts/generate-reliquary-registry.ts"
   },
   "devDependencies": {
     "@types/bun": "^1.5.0",

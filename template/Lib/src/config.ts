@@ -26,6 +26,7 @@ function readAppMeta(): PublicAppMeta {
   if (!raw) return fallbackMeta
   try {
     const parsed = JSON.parse(raw) as Partial<PublicAppMeta>
+    if (parsed.id && parsed.id !== fallbackMeta.id) return fallbackMeta
     return {
       id: parsed.id ?? fallbackMeta.id,
       name: parsed.name ?? fallbackMeta.name,
