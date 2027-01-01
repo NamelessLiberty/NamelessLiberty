@@ -1,4 +1,5 @@
 import { treaty, type Treaty } from "@elysia/eden"
+import { createAuthFetch } from "@NamelessLiberty/eleuthia-lib/auth-fetch"
 import type { App as TemplateApp } from "../../Elysia/src/app"
 import { appMeta } from "./config"
 
@@ -10,6 +11,7 @@ export interface CreateAppTreatyOptions {
   targetAppId?: string
   headers?: Record<string, string>
   fetcher?: typeof globalThis.fetch
+  autoRefresh?: boolean
 }
 
 function resolveTreatyBaseUrl(baseUrl: string): string {
@@ -30,12 +32,18 @@ export function createAppTreaty(
   baseUrl = "/elysia",
   options: CreateAppTreatyOptions = {},
 ): AppTreatyClient {
-  return treaty<TemplateApp>(resolveTreatyBaseUrl(baseUrl), {
+  const resolvedBaseUrl = resolveTreatyBaseUrl(baseUrl)
+  const fetcher = createAuthFetch({
+    baseUrl: resolvedBaseUrl,
+    fetcher: options.fetcher,
+    autoRefresh: options.autoRefresh,
+  })
+  return treaty<TemplateApp>(resolvedBaseUrl, {
     headers: {
       [TARGET_APP_HEADER]: options.targetAppId ?? APP_ID,
       ...options.headers,
     },
-    ...(options.fetcher ? { fetcher: options.fetcher } : {}),
+    fetcher,
     fetch: {
       credentials: "include",
     },

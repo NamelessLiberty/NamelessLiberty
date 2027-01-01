@@ -114,6 +114,9 @@ export const app = new Elysia({ name: defaultsConfig.name, abortSignal: true, st
     .use(
         openapi({
             provider: "scalar",
+            documentation: {
+                servers: [{ url: "/elysia" }],
+            },
             scalar: {
                 darkMode: true,
             },

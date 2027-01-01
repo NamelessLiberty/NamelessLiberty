@@ -14,17 +14,17 @@ volumes:
   databasus_data:
 
 include:
-  - ./Akaromi/docker-compose.yml
+  # - ./Akaromi/docker-compose.yml
   # - ./Amadeus/docker-compose.yml
   # - ./Apertune/docker-compose.yml
   # - ./Astra/docker-compose.yml
-  # - ./Borealis/docker-compose.yml
-  - ./Eleuthia/docker-compose.yml
-  - ./Kiroshi/docker-compose.yml
+  - ./Borealis/docker-compose.yml
+  # - ./Eleuthia/docker-compose.yml
+  # - ./Kiroshi/docker-compose.yml
   # - ./Lynx/docker-compose.yml
   # - ./Minerva/docker-compose.yml
   # - ./Nyxis/docker-compose.yml
-  - ./Reliquary/docker-compose.yml
+  # - ./Reliquary/docker-compose.yml
   # - ./Spica/docker-compose.yml
   # - ./Vex/docker-compose.yml
 
@@ -32,116 +32,116 @@ services:
   # ============================================================
   # Support Apps (172.28.1.x)
   # ============================================================
-  redis:
-    container_name: NamelessLiberty-Redis
-    image: redis:latest
-    ports: [ "6379:6379" ]
-    healthcheck:
-      test: [ "CMD", "redis-cli", "ping" ]
-      interval: 30s
-      timeout: 5s
-      retries: 5
-    volumes:
-      - redis_data:/data
-    restart: unless-stopped
-    networks:
-      namelessliberty:
-        ipv4_address: 172.28.1.10
+  # redis:
+  #   container_name: NamelessLiberty-Redis
+  #   image: redis:latest
+  #   ports: [ "6379:6379" ]
+  #   healthcheck:
+  #     test: [ "CMD", "redis-cli", "ping" ]
+  #     interval: 30s
+  #     timeout: 5s
+  #     retries: 5
+  #   volumes:
+  #     - redis_data:/data
+  #   restart: unless-stopped
+  #   networks:
+  #     namelessliberty:
+  #       ipv4_address: 172.28.1.10
 
-  mongo:
-    container_name: NamelessLiberty-Mongo
-    image: mongo:latest
-    env_file: [ ./.env.mongo ]
-    ports: [ "27017:27017" ]
-    volumes:
-      - mongo_data:/data/db
-    healthcheck:
-      test: [ "CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/27017'" ]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-    restart: unless-stopped
-    networks:
-      namelessliberty:
-        ipv4_address: 172.28.1.11
+  # mongo:
+  #   container_name: NamelessLiberty-Mongo
+  #   image: mongo:latest
+  #   env_file: [ ./.env.mongo ]
+  #   ports: [ "27017:27017" ]
+  #   volumes:
+  #     - mongo_data:/data/db
+  #   healthcheck:
+  #     test: [ "CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/27017'" ]
+  #     interval: 5s
+  #     timeout: 5s
+  #     retries: 10
+  #   restart: unless-stopped
+  #   networks:
+  #     namelessliberty:
+  #       ipv4_address: 172.28.1.11
 
-  mongo-setup:
-    container_name: NamelessLiberty-Mongo-Setup
-    image: oven/bun:alpine
-    working_dir: /workspace
-    volumes:
-      - .:/workspace
-    env_file: [ ./.env.mongo ]
-    environment:
-      MONGO_HOST: mongo
-      MONGO_PORT: "27017"
-    command: [ "bun", "scripts/lib/setup-mongo.ts" ]
-    depends_on:
-      mongo:
-        condition: service_healthy
-    restart: "no"
-    networks:
-      namelessliberty:
-        ipv4_address: 172.28.1.15
+  # mongo-setup:
+  #   container_name: NamelessLiberty-Mongo-Setup
+  #   image: oven/bun:alpine
+  #   working_dir: /workspace
+  #   volumes:
+  #     - .:/workspace
+  #   env_file: [ ./.env.mongo ]
+  #   environment:
+  #     MONGO_HOST: mongo
+  #     MONGO_PORT: "27017"
+  #   command: [ "bun", "scripts/lib/setup-mongo.ts" ]
+  #   depends_on:
+  #     mongo:
+  #       condition: service_healthy
+  #   restart: "no"
+  #   networks:
+  #     namelessliberty:
+  #       ipv4_address: 172.28.1.15
 
-  cloudflared:
-    container_name: NamelessLiberty-Cloudflared
-    image: cloudflare/cloudflared:latest
-    command: tunnel --no-autoupdate run
-    env_file: [./.env.cloudflared]
-    restart: unless-stopped
-    networks:
-      namelessliberty:
-        ipv4_address: 172.28.1.12
+  # cloudflared:
+  #   container_name: NamelessLiberty-Cloudflared
+  #   image: cloudflare/cloudflared:latest
+  #   command: tunnel --no-autoupdate run
+  #   env_file: [./.env.cloudflared]
+  #   restart: unless-stopped
+  #   networks:
+  #     namelessliberty:
+  #       ipv4_address: 172.28.1.12
 
-  rustfs:
-    container_name: NamelessLiberty-RustFS
-    image: rustfs/rustfs:latest
-    env_file: [ ./.env.rustfs ]
-    ports: [ "9000:9000", "9001:9001" ]
-    healthcheck:
-      test: [ "CMD-SHELL", "nc -z 127.0.0.1 9000 || wget -qO- http://127.0.0.1:9000/ >/dev/null 2>&1" ]
-      interval: 5s
-      timeout: 5s
-      retries: 5
-    volumes:
-      - rustfs_data:/data
-    restart: unless-stopped
-    networks:
-      namelessliberty:
-        ipv4_address: 172.28.1.13
+  # rustfs:
+  #   container_name: NamelessLiberty-RustFS
+  #   image: rustfs/rustfs:latest
+  #   env_file: [ ./.env.rustfs ]
+  #   ports: [ "9000:9000", "9001:9001" ]
+  #   healthcheck:
+  #     test: [ "CMD-SHELL", "nc -z 127.0.0.1 9000 || wget -qO- http://127.0.0.1:9000/ >/dev/null 2>&1" ]
+  #     interval: 5s
+  #     timeout: 5s
+  #     retries: 5
+  #   volumes:
+  #     - rustfs_data:/data
+  #   restart: unless-stopped
+  #   networks:
+  #     namelessliberty:
+  #       ipv4_address: 172.28.1.13
 
-  rustfs-setup:
-    container_name: NamelessLiberty-RustFS-Setup
-    image: oven/bun:alpine
-    working_dir: /workspace
-    volumes:
-      - .:/workspace
-    env_file: [ ./.env.rustfs ]
-    environment:
-      RUSTFS_HOST: rustfs
-      RUSTFS_PORT: "9000"
-    command: [ "bun", "scripts/lib/setup-rustfs.ts" ]
-    depends_on:
-      rustfs:
-        condition: service_healthy
-    restart: "no"
-    networks:
-      namelessliberty:
-        ipv4_address: 172.28.1.16
+  # rustfs-setup:
+  #   container_name: NamelessLiberty-RustFS-Setup
+  #   image: oven/bun:alpine
+  #   working_dir: /workspace
+  #   volumes:
+  #     - .:/workspace
+  #   env_file: [ ./.env.rustfs ]
+  #   environment:
+  #     RUSTFS_HOST: rustfs
+  #     RUSTFS_PORT: "9000"
+  #   command: [ "bun", "scripts/lib/setup-rustfs.ts" ]
+  #   depends_on:
+  #     rustfs:
+  #       condition: service_healthy
+  #   restart: "no"
+  #   networks:
+  #     namelessliberty:
+  #       ipv4_address: 172.28.1.16
 
-  databasus:
-    container_name: NamelessLiberty-Databasus
-    image: databasus/databasus:latest
-    ports: [ "4005:4005" ]
-    healthcheck:
-      test: [ "CMD-SHELL", "nc -z 127.0.0.1 4005 || wget -qO- http://127.0.0.1:4005/ >/dev/null 2>&1" ]
-      interval: 30s
-      timeout: 5s
-      retries: 5
-    volumes:
-      - databasus_data:/databasus-data
-    restart: unless-stopped
-    networks:
-      namelessliberty:
-        ipv4_address: 172.28.1.14
+  # databasus:
+  #   container_name: NamelessLiberty-Databasus
+  #   image: databasus/databasus:latest
+  #   ports: [ "4005:4005" ]
+  #   healthcheck:
+  #     test: [ "CMD-SHELL", "nc -z 127.0.0.1 4005 || wget -qO- http://127.0.0.1:4005/ >/dev/null 2>&1" ]
+  #     interval: 30s
+  #     timeout: 5s
+  #     retries: 5
+  #   volumes:
+  #     - databasus_data:/databasus-data
+  #   restart: unless-stopped
+  #   networks:
+  #     namelessliberty:
+  #       ipv4_address: 172.28.1.14
